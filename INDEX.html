@@ -1,0 +1,2463 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบเช็กงานและติดตามภาระงานนักเรียน (หลายวิชาในห้องเดียว v17)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Sarabun', sans-serif; background-color: #f8fafc; }
+    .badge-transition { transition: all 0.15s ease-in-out; }
+    .badge-transition:active { transform: scale(0.95); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    @media print {
+      body * { visibility: hidden; }
+      #printQrArea, #printQrArea * { visibility: visible; }
+      #printQrArea { position: absolute; left: 0; top: 0; width: 100%; background: white; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Navbar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between py-3.5 gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-xs shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-xl font-bold text-slate-900 leading-tight">ระบบเช็กงานและติดตามภาระงานนักเรียน</h1>
+            <p class="text-xs text-slate-500">ตรวจสอบรายการงานค้างส่งและคะแนนเก็บแยกตามห้องเรียนและรายวิชา</p>
+          </div>
+        </div>
+
+        <!-- Right Side: Teacher Admin Controls -->
+        <div class="flex items-center gap-2">
+          <button type="button" id="btnOpenTeacherLogin" onclick="openTeacherLoginModal()"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-indigo-700 hover:bg-slate-100 border border-slate-200 transition flex items-center gap-1.5"
+            title="เข้าสู่โหมดคุณครูผู้ดูแลระบบ">
+            <span>🔒</span> <span>สำหรับคุณครูผู้สอน</span>
+          </button>
+
+          <div id="teacherLoggedInControls" class="hidden flex items-center gap-2">
+            <span class="hidden lg:inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-full">
+              <span class="w-2 h-2 rounded-full bg-indigo-600"></span> โหมดคุณครูผู้ดูแล
+            </span>
+            <button type="button" onclick="openModal('modalChangePin')"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+              🔑 รหัสผ่านครู
+            </button>
+            <button type="button" onclick="logoutTeacher()"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white shadow-xs transition flex items-center gap-1">
+              <span>🚪</span> ปิดโหมดครู
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== PARENT & STUDENT PORTAL ==================== -->
+  <main id="parentPortal" class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8 text-center space-y-5">
+      <div class="w-14 h-14 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-2xl flex items-center justify-center mx-auto">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+      </div>
+
+      <div class="space-y-1">
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-900">ตรวจสอบภาระงานและงานค้างส่งของนักเรียน</h2>
+        <p class="text-sm text-slate-500 max-w-lg mx-auto">
+          กรุณา <strong class="text-slate-700">เลือกห้องเรียน</strong> กรอก <strong class="text-slate-700">รหัสประจำตัวนักเรียน</strong> และ <strong class="text-slate-700">รหัสผ่านประจำตัว</strong> เพื่อตรวจดูงานค้างส่งทุกวิชาในห้องเรียนนั้น
+        </p>
+      </div>
+
+      <div class="max-w-md mx-auto space-y-3.5 pt-1 text-left">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">เลือกห้องเรียน</label>
+          <select id="parentClassFilterSelect" onchange="renderSampleIdButtons()"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:bg-white focus:outline-none transition">
+          </select>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">รหัสประจำตัวนักเรียน</label>
+            <input type="text" id="parentStudentIdInput" onkeydown="if(event.key==='Enter') document.getElementById('parentStudentPassInput').focus()"
+              placeholder="เช่น 67101"
+              class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-base font-semibold text-center text-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:bg-white focus:outline-none transition">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">รหัสผ่านนักเรียน</label>
+            <input type="password" id="parentStudentPassInput" onkeydown="if(event.key==='Enter') searchStudentForParent()"
+              placeholder="รหัสผ่าน 4 หลัก"
+              class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-base font-semibold text-center text-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 focus:bg-white focus:outline-none transition">
+          </div>
+        </div>
+        <button type="button" onclick="searchStudentForParent()"
+          class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-xs transition text-base">
+          ตรวจสอบข้อมูลงานค้างส่ง
+        </button>
+
+        <div class="flex items-center justify-between pt-1 text-xs">
+          <button type="button" onclick="openParentChangePasswordModal()"
+            class="text-indigo-600 hover:text-indigo-800 font-semibold hover:underline">
+            🔑 เปลี่ยนรหัสผ่าน
+          </button>
+          <span class="text-slate-400">ลืมรหัสผ่าน? ติดต่อคุณครูผู้ดูแลระบบ</span>
+        </div>
+      </div>
+
+      <!-- Privacy Notice -->
+      <div class="pt-4 border-t border-slate-100 text-center text-xs text-slate-400">
+        ข้อมูลรหัสประจำตัวและรหัสผ่านของนักเรียนถูกเก็บรักษาเป็นความลับเฉพาะบุคคล หากลืมรหัสผ่านกรุณาติดต่อคุณครูผู้ดูแลระบบ
+      </div>
+    </div>
+
+    <!-- Parent Result Container -->
+    <div id="parentResultArea" class="space-y-6"></div>
+  </main>
+
+  <!-- ==================== TEACHER PORTAL ==================== -->
+  <main id="teacherPortal" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5 hidden">
+
+    <!-- SECTION 1: Class Switcher & Subject Tabs -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <!-- Row 1: Class Tabs + Overview + Add Class -->
+      <div class="bg-slate-50/80 px-4 sm:px-6 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5" id="classQuickTabs"></div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openAllClassesOverviewModal()"
+            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl transition flex items-center gap-1.5">
+            <span>🏫</span> ภาพรวมทุกห้อง (<span id="totalClassesCountBadge">0</span>)
+          </button>
+          <button type="button" onclick="openModal('modalAddClass')"
+            class="px-3 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-2xs transition">
+            + เพิ่มห้องเรียน
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 1.5: Subjects Within Current Class -->
+      <div class="bg-indigo-50/40 px-4 sm:px-6 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-indigo-900">📚 วิชาเรียนในห้องนี้:</span>
+          <div class="flex flex-wrap items-center gap-1.5" id="subjectQuickTabs"></div>
+          <button type="button" onclick="openModal('modalAddSubject')"
+            class="px-2.5 py-1.5 text-xs font-semibold bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl transition">
+            + เพิ่มวิชาเรียนในห้องนี้
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="inline-flex items-center bg-white border border-slate-300 rounded-xl p-0.5">
+            <input type="text" id="inlineSubjectNameInput" onkeydown="if(event.key==='Enter') saveInlineSubjectName()"
+              placeholder="แก้ไขชื่อวิชา..."
+              class="bg-transparent px-2.5 py-1 text-xs font-bold text-slate-800 w-36 focus:outline-none">
+            <button type="button" onclick="saveInlineSubjectName()"
+              class="px-2 py-1 text-[11px] font-semibold bg-slate-700 hover:bg-slate-800 text-white rounded-lg transition">
+              แก้ชื่อวิชา
+            </button>
+          </div>
+          <button type="button" onclick="deleteCurrentSubject()"
+            class="px-2.5 py-1.5 text-xs font-semibold text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition"
+            title="ลบวิชาเรียนนี้ออกจากห้อง">
+            ลบวิชานี้
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Active Class Name Editor & Primary Action Buttons -->
+      <div class="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-slate-500">ห้องปัจจุบัน:</span>
+          <div class="inline-flex items-center bg-slate-50 border border-slate-300 rounded-xl p-1">
+            <input type="text" id="inlineClassNameInput" onkeydown="if(event.key==='Enter') saveInlineClassName()"
+              placeholder="ชื่อห้องเรียน..."
+              class="bg-transparent px-2.5 py-1 text-sm font-bold text-slate-900 w-36 sm:w-40 focus:outline-none">
+            <button type="button" onclick="saveInlineClassName()"
+              class="px-2.5 py-1 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition">
+              บันทึกชื่อห้อง
+            </button>
+          </div>
+
+          <button type="button" onclick="openDuplicateClassModal()"
+            class="px-3 py-2 text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl transition"
+            title="คัดลอกรายการภาระงานจากวิชานี้ไปห้องอื่น">
+            📋 คัดลอกงานไปห้องอื่น
+          </button>
+          <button type="button" onclick="deleteCurrentClass()"
+            class="px-3 py-2 text-xs font-semibold text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition">
+            ลบห้องนี้
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openScanModal()"
+            class="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs transition flex items-center gap-1.5">
+            <span>📷</span> สแกนเช็กงาน
+          </button>
+          <button type="button" onclick="openQrCardsModal()"
+            class="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-xl shadow-xs transition flex items-center gap-1.5">
+            <span>🪪</span> สร้างบัตร QR / บาร์โค้ด
+          </button>
+          <button type="button" onclick="openModal('modalAddAssignment')"
+            class="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs transition">
+            + สั่งงานใหม่
+          </button>
+          <button type="button" onclick="openModal('modalAddStudent')"
+            class="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-xl transition">
+            + เพิ่มนักเรียน
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 3: Always-Visible Utility Toolbar -->
+      <div class="px-4 sm:px-6 py-3 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="openBulkCheckModal()"
+            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-indigo-50 text-indigo-700 border border-slate-200 hover:border-indigo-200 rounded-xl transition">
+            ✅ เช็กส่งงานทั้งห้อง
+          </button>
+          <button type="button" onclick="copyMissingAssignments()"
+            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-amber-50 text-amber-800 border border-slate-200 hover:border-amber-200 rounded-xl transition">
+            📢 คัดลอกรายชื่อคนค้างส่ง
+          </button>
+          <button type="button" onclick="copyAllStudentPasswords()"
+            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl transition">
+            🔑 คัดลอกรหัสผ่านทั้งห้อง
+          </button>
+          <button type="button" onclick="randomizeAllStudentPasswords()"
+            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-purple-50 text-purple-700 border border-slate-200 hover:border-purple-200 rounded-xl transition">
+            🎲 สุ่มรหัสผ่านใหม่ทั้งห้อง
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="openSheetsConfigModal()"
+            class="px-3 py-1.5 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl transition">
+            ☁️ เชื่อม Google Sheets
+          </button>
+          <button type="button" onclick="backupDataJSON()"
+            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl transition">
+            💾 สำรองข้อมูล
+          </button>
+          <button type="button" onclick="document.getElementById('restoreJsonInput').click()"
+            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl transition">
+            📂 กู้คืนข้อมูล
+          </button>
+          <input type="file" id="restoreJsonInput" accept=".json" onchange="restoreDataJSON(event)" class="hidden">
+          <button type="button" onclick="exportCSV()"
+            class="px-3.5 py-1.5 text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white rounded-xl transition">
+            📥 ส่งออก CSV วิชานี้
+          </button>
+          <button type="button" onclick="exportAllClassesCSV()"
+            class="px-3.5 py-1.5 text-xs font-semibold bg-indigo-700 hover:bg-indigo-800 text-white rounded-xl transition">
+            📊 ส่งออก CSV ทุกห้อง/ทุกวิชา
+          </button>
+        </div>
+      </div>
+
+      <!-- Compact Google Sheets Sync Bar -->
+      <div id="cloudSyncBanner" class="hidden bg-emerald-50/80 border-t border-emerald-200 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 text-emerald-800 font-semibold">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>เชื่อมต่อ Google Sheets แล้ว</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="pullFromGoogleSheets()"
+            class="px-2.5 py-1 bg-white hover:bg-sky-50 text-sky-700 border border-sky-200 rounded-lg font-semibold transition">
+            ⬇️ ดึงจาก Sheets
+          </button>
+          <button type="button" onclick="pushToGoogleSheets()"
+            class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold transition">
+            ⬆️ ส่งขึ้น Sheets
+          </button>
+          <button type="button" onclick="openSheetsConfigModal()"
+            class="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-lg font-semibold transition">
+            ตั้งค่า
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: KPI Summary Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="summaryCards"></section>
+
+    <!-- SECTION 3: Assignment Cards & Student Check Matrix -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="p-4 sm:p-6 border-b border-slate-200 bg-slate-50/50 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-800" id="subjectAssignmentHeader">รายการภาระงาน (แก้ไขชื่องาน คะแนนเต็ม หรือกำหนดส่งได้ทันที)</h2>
+          <button type="button" onclick="openModal('modalAddAssignment')" class="text-xs font-semibold text-indigo-600 hover:underline">
+            + เพิ่มภาระงาน
+          </button>
+        </div>
+        <div id="assignmentListBar" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <div class="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="text" id="searchStudentInput" oninput="renderAssignmentTable()"
+            placeholder="🔍 ค้นหาชื่อ, เลขที่, รหัสนักเรียน..."
+            class="bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm w-64 focus:border-indigo-600 focus:bg-white focus:outline-none">
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-3 py-2 rounded-xl cursor-pointer">
+            <input type="checkbox" id="filterMissingOnly" onchange="renderAssignmentTable()" class="rounded text-indigo-600">
+            <span>เฉพาะคนมีงานค้าง</span>
+          </label>
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl cursor-pointer">
+            <input type="checkbox" id="filterOverdueOnly" onchange="renderAssignmentTable()" class="rounded text-rose-600">
+            <span>เฉพาะงานเลยกำหนดส่ง</span>
+          </label>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+          <span>สลับสถานะ:</span>
+          <span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-semibold">❌ ค้างส่ง</span>
+          <span>→</span>
+          <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">✅ ส่งแล้ว</span>
+          <span>→</span>
+          <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold">⚠️ ส่งช้า</span>
+          <span>→</span>
+          <span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 font-semibold">🔵 ลา</span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left" id="assignmentMatrixTable">
+          <thead id="assignmentTableHead" class="bg-slate-50 text-slate-700 font-bold border-b border-slate-200"></thead>
+          <tbody id="assignmentTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+        </table>
+      </div>
+
+      <div class="px-4 sm:px-6 py-3 bg-slate-50/70 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span>คลิกแก้ไขเลขที่ รหัสนักเรียน รหัสผ่าน หรือชื่อ-นามสกุลในตารางได้โดยตรง (เมื่อผู้ปกครองลืมรหัสผ่าน ครูสามารถดูและแก้ให้ในช่องรหัสผ่านได้ทันที)</span>
+        <button type="button" onclick="resetDemoData()" class="text-slate-400 hover:text-rose-600 hover:underline font-semibold">
+          รีเซ็ตข้อมูลตัวอย่างเริ่มต้น
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Add Subject to Current Class Modal -->
+  <div id="modalAddSubject" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-200">
+      <h3 class="text-lg font-bold text-slate-900">เพิ่มวิชาเรียนใหม่ในห้องนี้</h3>
+      <p class="text-xs text-slate-500">เพิ่มรายวิชาที่สอนในห้องปัจจุบัน (ใช้รายชื่อนักเรียนชุดเดียวกันในห้องนี้ ไม่ต้องกรอกรายชื่อเด็กซ้ำ)</p>
+      <input type="text" id="newSubjectNameInput" onkeydown="if(event.key==='Enter') addSubjectToCurrentClass()"
+        placeholder="เช่น คณิตศาสตร์, วิทยาศาสตร์, สังคมศึกษา"
+        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:border-indigo-600 focus:bg-white focus:outline-none">
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('modalAddSubject')" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">ยกเลิก</button>
+        <button type="button" onclick="addSubjectToCurrentClass()" class="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl">เพิ่มวิชาเรียน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Parent Self-Change Password Modal -->
+  <div id="modalParentChangePassword" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">เปลี่ยนรหัสผ่านนักเรียน</h3>
+          <p class="text-xs text-slate-500">เลือกห้องเรียน กรอกรหัสประจำตัวนักเรียน รหัสผ่านเดิม และรหัสผ่านใหม่</p>
+        </div>
+        <button type="button" onclick="closeModal('modalParentChangePassword')" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">×</button>
+      </div>
+
+      <div class="space-y-3 text-left">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">ห้องเรียน</label>
+          <select id="parentResetClassSelect" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">รหัสประจำตัวนักเรียน</label>
+          <input type="text" id="parentResetCodeInput" placeholder="เช่น 67101"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">รหัสผ่านปัจจุบัน</label>
+          <input type="password" id="parentOldPassInput" placeholder="กรอกรหัสผ่านเดิม"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">รหัสผ่านใหม่ (อย่างน้อย 4 ตัว)</label>
+          <input type="password" id="parentNewPassInput" placeholder="ตั้งรหัสผ่านใหม่"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold">
+        </div>
+        <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+          หากลืมรหัสผ่านเดิม กรุณาแจ้งคุณครูผู้ดูแลระบบเพื่อตรวจสอบหรือตั้งรหัสผ่านใหม่ให้ครับ
+        </p>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeModal('modalParentChangePassword')" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">ยกเลิก</button>
+        <button type="button" onclick="saveParentNewPassword()" class="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl">บันทึกรหัสผ่านใหม่</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Printable Student QR & Barcode Cards Modal -->
+  <div id="modalQrCards" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center z-50 p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-5xl w-full p-6 space-y-4 shadow-xl border border-slate-200 my-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 no-print">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">สร้างบัตร QR Code และบาร์โค้ดประจำตัวนักเรียน</h3>
+          <p class="text-xs text-slate-500">เลือกประเภทโค้ดที่ต้องการพิมพ์ (รองรับทั้งกล้องมือถือสแกน QR และเครื่องยิงบาร์โค้ด)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="codeTypeSelect" onchange="renderStudentCodeCards()"
+            class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800">
+            <option value="both">แสดงทั้ง QR Code + บาร์โค้ดแท่ง</option>
+            <option value="qr">แสดงเฉพาะ QR Code</option>
+            <option value="barcode">แสดงเฉพาะบาร์โค้ดแท่ง (CODE128)</option>
+          </select>
+          <button type="button" onclick="window.print()"
+            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-xs transition">
+            🖨️ พิมพ์บัตรทั้งหมด
+          </button>
+          <button type="button" onclick="closeModal('modalQrCards')"
+            class="px-3 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">ปิด</button>
+        </div>
+      </div>
+
+      <div id="printQrArea" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[65vh] overflow-y-auto p-1"></div>
+    </div>
+  </div>
+
+  <!-- All Classes Overview Modal -->
+  <div id="modalAllClassesOverview" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center z-50 p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-4xl w-full p-6 space-y-4 shadow-xl border border-slate-200 my-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">สรุปภาพรวมทุกห้องเรียนและรายวิชาที่สอน</h3>
+          <p class="text-xs text-slate-500">เปรียบเทียบจำนวนนักเรียน วิชาเรียน ภาระงาน ความคืบหน้าการส่งงาน และนักเรียนที่มีงานค้างในแต่ละห้อง</p>
+        </div>
+        <button type="button" onclick="closeModal('modalAllClassesOverview')" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">×</button>
+      </div>
+
+      <div id="allClassesOverviewGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[65vh] overflow-y-auto p-1"></div>
+
+      <div class="flex justify-between items-center pt-2 border-t border-slate-100">
+        <button type="button" onclick="closeModal('modalAllClassesOverview'); openModal('modalAddClass');"
+          class="px-4 py-2 text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-xl">
+          + เพิ่มห้องเรียนใหม่
+        </button>
+        <button type="button" onclick="closeModal('modalAllClassesOverview')"
+          class="px-5 py-2 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Copy Assignments to Another Class Modal -->
+  <div id="modalDuplicateAssignments" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-200">
+      <h3 class="text-lg font-bold text-slate-900">คัดลอกรายการภาระงานไปห้องอื่น</h3>
+      <p class="text-xs text-slate-500">คัดลอกรายการงานทั้งหมดจากวิชาปัจจุบันไปเพิ่มในห้องเรียนอื่น (ระบบจะสร้างวิชาชื่อเดียวกันให้อัตโนมัติหากยังไม่มี)</p>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">เลือกห้องปลายทางที่ต้องการนำงานไปใส่</label>
+        <select id="copyTargetClassSelect" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold"></select>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeModal('modalDuplicateAssignments')" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">ยกเลิก</button>
+        <button type="button" onclick="executeDuplicateAssignments()" class="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl">คัดลอกรายการงาน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Sheets Apps Script Setup Modal -->
+  <div id="modalSheetsConfig" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center z-50 p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-xl border border-slate-200 my-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">เชื่อมต่อฐานข้อมูล Google Sheets (Apps Script)</h3>
+          <p class="text-xs text-slate-500">วาง Web App URL เพื่อส่ง/ดึงข้อมูลทุกห้องเรียนและทุกรายวิชา</p>
+        </div>
+        <button type="button" onclick="closeModal('modalSheetsConfig')" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">×</button>
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-bold text-slate-700">Google Apps Script Web App URL</label>
+        <input type="url" id="sheetsWebAppUrlInput"
+          placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+          class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono focus:border-indigo-600 focus:bg-white focus:outline-none">
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="button" onclick="saveSheetsConfig()"
+            class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl transition">
+            บันทึกลิงก์
+          </button>
+          <button type="button" onclick="pushToGoogleSheets()"
+            class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition">
+            ⬆️ ส่งข้อมูลขึ้น Sheets ทันที
+          </button>
+          <button type="button" onclick="pullFromGoogleSheets()"
+            class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl transition">
+            ⬇️ ดึงข้อมูลจาก Sheets ลงเว็บ
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs text-slate-600">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-slate-800">โค้ดฝั่ง Google Sheets (คัดลอกไปวางใน ส่วนขยาย &gt; Apps Script):</span>
+          <button type="button" onclick="copyAppsScriptCode()"
+            class="px-2.5 py-1 bg-white hover:bg-slate-100 text-indigo-700 border border-slate-300 rounded-lg font-semibold">
+            คัดลอกโค้ด Apps Script
+          </button>
+        </div>
+        <pre id="appsScriptCodeBlock" class="bg-slate-900 text-slate-100 p-3 rounded-lg overflow-x-auto text-[11px] leading-relaxed select-all">function doGet(e) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('TrackerData') || SpreadsheetApp.getActiveSpreadsheet().insertSheet('TrackerData');
+  const raw = sheet.getRange('A1').getValue();
+  return ContentService.createTextOutput(raw || JSON.stringify({ ok: true, data: null }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('TrackerData') || SpreadsheetApp.getActiveSpreadsheet().insertSheet('TrackerData');
+  const body = JSON.parse(e.postData.contents || '{}');
+  if (body.payload) {
+    sheet.getRange('A1').setValue(JSON.stringify(body.payload));
+  }
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, updatedAt: new Date().toISOString() }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bulk Check Modal -->
+  <div id="modalBulkCheck" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-200">
+      <h3 class="text-lg font-bold text-slate-900">เช็กส่งงานทั้งห้องแบบด่วน</h3>
+      <p class="text-xs text-slate-500">เลือกภาระงานในวิชาปัจจุบันที่ต้องการบันทึกสถานะให้นักเรียนทุกคนพร้อมกัน</p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">เลือกภาระงาน</label>
+          <select id="bulkAssignSelect" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">รูปแบบการอัปเดต</label>
+          <select id="bulkModeSelect" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold">
+            <option value="missing_only">เฉพาะคนที่ยัง "ค้างส่ง" ให้เปลี่ยนเป็น "ส่งแล้ว (เต็ม)"</option>
+            <option value="all_submitted">ทุกคนในห้องเป็น "ส่งแล้ว (คะแนนเต็ม)"</option>
+            <option value="all_missing">รีเซ็ตทุกคนในงานนี้เป็น "ค้างส่ง"</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeModal('modalBulkCheck')" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">ยกเลิก</button>
+        <button type="button" onclick="applyBulkCheck()" class="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl">ยืนยันการบันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scan Work Modal -->
+  <div id="modalScanWork" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center z-50 p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-slate-200 my-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center text-lg">
+            📷
+          </div>
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">สแกนเช็กส่งงานนักเรียน</h3>
+            <p class="text-xs text-slate-500">สแกน QR Code / บาร์โค้ดรหัสนักเรียน (บันทึกเข้าวิชาที่เลือกทันที)</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeScanModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">×</button>
+      </div>
+
+      <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-600 mb-1">1. เลือกภาระงานที่ต้องการเช็ก</label>
+            <select id="scanAssignmentSelect" onchange="syncScanDefaultScore()"
+              class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:border-indigo-600 focus:outline-none">
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">คะแนนที่ให้</label>
+            <input type="number" id="scanScoreInput" min="0"
+              class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-center text-indigo-700 focus:border-indigo-600 focus:outline-none">
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-500">สถานะเมื่อสแกน:</span>
+          <select id="scanStatusSelect" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 font-semibold text-slate-700">
+            <option value="submitted">✅ ส่งแล้ว (ตรงเวลา)</option>
+            <option value="late">⚠️ ส่งช้า</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-600">2. สแกนผ่านกล้อง หรือยิงบาร์โค้ด</span>
+          <button type="button" id="btnToggleCamera" onclick="toggleQrCamera()"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+            เปิดกล้องสแกน QR / บาร์โค้ด
+          </button>
+        </div>
+        <div id="qrReaderWrapper" class="hidden overflow-hidden rounded-xl border border-slate-300 bg-slate-900">
+          <div id="qrReader" class="w-full"></div>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">หรือยิงเครื่องอ่านบาร์โค้ด / พิมพ์รหัสนักเรียนแล้วกด Enter</label>
+        <div class="flex gap-2">
+          <input type="text" id="scanManualCodeInput" onkeydown="if(event.key==='Enter') processScannedCode(this.value)"
+            placeholder="สแกนรหัสนักเรียน เช่น 67101"
+            class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-center focus:border-emerald-600 focus:bg-white focus:outline-none">
+          <button type="button" onclick="processScannedCode(document.getElementById('scanManualCodeInput').value)"
+            class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl transition">
+            เช็กส่ง
+          </button>
+        </div>
+      </div>
+
+      <div id="scanFeedbackBanner" class="hidden rounded-xl p-3 text-sm font-semibold border"></div>
+
+      <div>
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1.5">
+          <span>ประวัติการสแกนล่าสุด (<span id="scanSessionCount">0</span> รายการ)</span>
+          <button type="button" onclick="clearScanLog()" class="text-slate-400 hover:text-slate-600">ล้างรายการ</button>
+        </div>
+        <div id="scanHistoryList" class="max-h-36 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-slate-50/50 text-xs">
+          <div class="p-3 text-center text-slate-400">ยังไม่มีรายการสแกนในรอบนี้</div>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button type="button" onclick="closeScanModal()" class="px-5 py-2 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">เสร็จสิ้น</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Teacher Login Modal -->
+  <div id="modalTeacherLogin" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl border border-slate-200">
+      <div class="text-center space-y-1">
+        <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center text-xl mx-auto">
+          🔒
+        </div>
+        <h3 class="text-lg font-bold text-slate-900 pt-1">เข้าสู่โหมดคุณครูผู้ดูแลระบบ</h3>
+        <p class="text-xs text-slate-500">กรอกรหัสผ่านผู้ดูแลระบบ เพื่อเช็กงานและจัดการข้อมูล</p>
+      </div>
+      <div>
+        <input type="password" id="teacherPinInput" onkeydown="if(event.key==='Enter') verifyTeacherLogin()"
+          placeholder="รหัสผ่านผู้ดูแล (เริ่มต้น: 1234)"
+          class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-center text-lg font-bold tracking-widest focus:border-indigo-600 focus:bg-white focus:outline-none">
+        <p id="loginErrorMsg" class="text-xs text-rose-600 text-center mt-2 hidden font-semibold">รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง</p>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeModal('modalTeacherLogin')" class="flex-1 py-2.5 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">ยกเลิก</button>
+        <button type="button" onclick="verifyTeacherLogin()" class="flex-1 py-2.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-xs transition">เข้าสู่ระบบ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change Teacher PIN Modal -->
+  <div id="modalChangePin" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl border border-slate-200">
+      <h3 class="text-lg font-bold text-slate-900">เปลี่ยนรหัสผ่านผู้ดูแลระบบ</h3>
+      <p class="text-xs text-slate-500">ตั้งรหัสผ่านส่วนตัวของคุณครู (สำหรับเข้าโหมดผู้ดูแลระบบคนเดียว)</p>
+      <input type="password" id="newTeacherPinInput" placeholder="รหัสผ่านใหม่ (อย่างน้อย 4 ตัว)"
+        class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold text-center focus:border-indigo-600 focus:bg-white focus:outline-none">
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('modalChangePin')" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">ยกเลิก</button>
+        <button type="button" onclick="saveNewTeacherPin()" class="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl">บันทึกรหัสใหม่</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Class Modal -->
+  <div id="modalAddClass" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-200">
+      <h3 class="text-lg font-bold text-slate-900">เพิ่มห้องเรียนใหม่</h3>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อห้องเรียน</label>
+          <input type="text" id="newClassNameInput" onkeydown="if(event.key==='Enter') addClass()"
+            placeholder="เช่น ป.1/3 หรือ ป.2/2"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:border-indigo-600 focus:bg-white focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">วิชาเรียนเริ่มต้นในห้องนี้</label>
+          <input type="text" id="newClassFirstSubjectInput" onkeydown="if(event.key==='Enter') addClass()"
+            value="ภาษาไทย" placeholder="เช่น ภาษาไทย"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:border-indigo-600 focus:bg-white focus:outline-none">
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('modalAddClass')" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">ยกเลิก</button>
+        <button type="button" onclick="addClass()" class="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl">สร้างห้องเรียน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Student Modal -->
+  <div id="modalAddStudent" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-slate-200">
+      <h3 class="text-lg font-bold text-slate-900">เพิ่มรายชื่อนักเรียนและรหัสผ่าน</h3>
+      <p class="text-xs text-slate-500">
+        วางรายชื่อทีละหลายคนได้ รูปแบบ: <code class="bg-slate-100 text-slate-800 px-1.5 py-0.5 rounded font-semibold">เลขที่, รหัสนักเรียน, รหัสผ่าน, ชื่อ-นามสกุล</code><br>
+        (1 คนต่อ 1 บรรทัด — นักเรียนในห้องนี้ใช้ร่วมกันทุกวิชา)
+      </p>
+      <textarea id="bulkStudentInput" rows="5"
+        placeholder="5, 67105, 5555, เด็กชายกิตติพงศ์ ใจดี&#10;6, 67106, 6666, เด็กหญิงนภัสสร รักเรียน"
+        class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm font-mono focus:border-indigo-600 focus:bg-white focus:outline-none"></textarea>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('modalAddStudent')" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">ยกเลิก</button>
+        <button type="button" onclick="addStudents()" class="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl">เพิ่มรายชื่อ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Assignment Modal -->
+  <div id="modalAddAssignment" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-200">
+      <h3 class="text-lg font-bold text-slate-900">เพิ่มภาระงาน / ชิ้นงานใหม่</h3>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่องาน / ใบงาน</label>
+          <input type="text" id="newAssignTitle" placeholder="เช่น ใบงานที่ 4 เรื่อง การอ่านจับใจความ"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:border-indigo-600 focus:bg-white focus:outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">คะแนนเต็ม</label>
+            <input type="number" id="newAssignMaxScore" value="10" min="1"
+              class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:border-indigo-600 focus:bg-white focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">กำหนดส่ง</label>
+            <input type="date" id="newAssignDueDate"
+              class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:border-indigo-600 focus:bg-white focus:outline-none">
+          </div>
+        </div>
+        <label class="flex items-center gap-2 text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 p-2.5 rounded-xl cursor-pointer">
+          <input type="checkbox" id="newAssignAllClasses" class="rounded text-indigo-600">
+          <span>สั่งงานนี้ให้กับทุกห้องเรียนที่สอนพร้อมกัน</span>
+        </label>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('modalAddAssignment')" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">ยกเลิก</button>
+        <button type="button" onclick="addAssignment()" class="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl">สร้างชิ้นงาน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clean Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white font-medium text-sm px-4 py-3 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+
+  <script>
+    const STORAGE_KEY = 'thai_assignment_tracker_multisubject_v17';
+    const DEFAULT_PIN = '1234';
+    let isTeacherAuthenticated = false;
+    let html5QrScanner = null;
+    let isCameraRunning = false;
+    let lastScannedCode = '';
+    let lastScannedTime = 0;
+    let scanLogs = [];
+
+    const STATUS_CYCLE = ['missing', 'submitted', 'late', 'excused'];
+    const STATUS_CONFIG = {
+      submitted: { label: '✅ ส่งแล้ว', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      late:      { label: '⚠️ ส่งช้า',  cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+      excused:   { label: '🔵 ลา',      cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+      missing:   { label: '❌ ค้างส่ง', cls: 'bg-rose-50 text-rose-700 border-rose-200' }
+    };
+
+    function getTodayStr() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function getDefaultData() {
+      const today = getTodayStr();
+      const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      return {
+        teacherPin: DEFAULT_PIN,
+        sheetsWebAppUrl: 'https://script.google.com/macros/s/AKfycbxiq68LwMZD8mO6YD6wvawTmqexCNHIrQoI-CuCaAtPkpDnXcBiIGOMe711izBpx9Fy/exec',
+        currentClassId: 'c1',
+        currentSubjectId: 'sub_c1_1',
+        classes: [
+          {
+            id: 'c1',
+            name: 'ห้อง ป.1/1',
+            students: [
+              { id: 's1', no: 1, studentCode: '67101', password: '1111', name: 'เด็กชายธนกฤต สุขสมบูรณ์' },
+              { id: 's2', no: 2, studentCode: '67102', password: '2222', name: 'เด็กหญิงปภาวรินทร์ แก้วใส' },
+              { id: 's3', no: 3, studentCode: '67103', password: '3333', name: 'เด็กชายภูริภัทร วงศ์เจริญ' },
+              { id: 's4', no: 4, studentCode: '67104', password: '4444', name: 'เด็กหญิงกัญญาวีร์ ศรีสวัสดิ์' }
+            ],
+            subjects: [
+              {
+                id: 'sub_c1_1',
+                name: 'ภาษาไทย',
+                assignments: [
+                  { id: 'a1', title: 'ใบงานที่ 1: ฝึกอ่านสะกดคำ', maxScore: 10, dueDate: yesterday },
+                  { id: 'a2', title: 'ใบงานที่ 2: คัดลายมือบรรจง', maxScore: 10, dueDate: today }
+                ],
+                submissions: {
+                  's1_a1': { status: 'submitted', score: 10 },
+                  's1_a2': { status: 'submitted', score: 9 },
+                  's2_a1': { status: 'submitted', score: 10 },
+                  's2_a2': { status: 'late', score: 8 },
+                  's3_a1': { status: 'missing', score: '' },
+                  's3_a2': { status: 'missing', score: '' },
+                  's4_a1': { status: 'submitted', score: 9 },
+                  's4_a2': { status: 'excused', score: '' }
+                }
+              },
+              {
+                id: 'sub_c1_2',
+                name: 'คณิตศาสตร์',
+                assignments: [
+                  { id: 'a_math_1', title: 'แบบฝึกหัดบวกเลขไม่เกิน 10', maxScore: 10, dueDate: today }
+                ],
+                submissions: {
+                  's1_a_math_1': { status: 'submitted', score: 10 },
+                  's2_a_math_1': { status: 'missing', score: '' },
+                  's3_a_math_1': { status: 'missing', score: '' },
+                  's4_a_math_1': { status: 'submitted', score: 9 }
+                }
+              }
+            ]
+          },
+          {
+            id: 'c2',
+            name: 'ห้อง ป.1/2',
+            students: [
+              { id: 's201', no: 1, studentCode: '67201', password: '1111', name: 'เด็กชายณัฐพล มั่นคง' },
+              { id: 's202', no: 2, studentCode: '67202', password: '2222', name: 'เด็กหญิงอัญชิสา บุญมี' },
+              { id: 's203', no: 3, studentCode: '67203', password: '3333', name: 'เด็กชายพีรพัฒน์ ใจดี' }
+            ],
+            subjects: [
+              {
+                id: 'sub_c2_1',
+                name: 'ภาษาไทย',
+                assignments: [
+                  { id: 'a201', title: 'ใบงานที่ 1: ฝึกอ่านสะกดคำ', maxScore: 10, dueDate: yesterday },
+                  { id: 'a202', title: 'ใบงานที่ 2: คัดลายมือบรรจง', maxScore: 10, dueDate: today }
+                ],
+                submissions: {
+                  's201_a201': { status: 'submitted', score: 10 },
+                  's201_a202': { status: 'missing', score: '' },
+                  's202_a201': { status: 'submitted', score: 10 },
+                  's202_a202': { status: 'submitted', score: 10 },
+                  's203_a201': { status: 'missing', score: '' },
+                  's203_a202': { status: 'missing', score: '' }
+                }
+              }
+            ]
+          }
+        ]
+      };
+    }
+
+    function normalizeDataStructure(data) {
+      if (!data || !Array.isArray(data.classes) || data.classes.length === 0) {
+        return getDefaultData();
+      }
+      data.classes.forEach((cls, idx) => {
+        if (!Array.isArray(cls.subjects) || cls.subjects.length === 0) {
+          cls.subjects = [{
+            id: 'sub_migrated_' + idx + '_' + Date.now(),
+            name: 'ภาษาไทย',
+            assignments: Array.isArray(cls.assignments) ? cls.assignments : [],
+            submissions: cls.submissions || {}
+          }];
+        }
+      });
+      if (!data.teacherPin) data.teacherPin = DEFAULT_PIN;
+      if (typeof data.sheetsWebAppUrl !== 'string') data.sheetsWebAppUrl = '';
+      return data;
+    }
+
+    let appData;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      appData = normalizeDataStructure(saved ? JSON.parse(saved) : getDefaultData());
+    } catch (e) {
+      appData = getDefaultData();
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      } catch (e) {
+        console.warn('localStorage not available:', e);
+      }
+      renderAll();
+    }
+
+    function getCurrentClass() {
+      return appData.classes.find(c => c.id === appData.currentClassId) || appData.classes[0];
+    }
+
+    function getCurrentSubject() {
+      const cls = getCurrentClass();
+      if (!cls.subjects || cls.subjects.length === 0) {
+        cls.subjects = [{ id: 'sub_' + Date.now(), name: 'ภาษาไทย', assignments: [], submissions: {} }];
+      }
+      let sub = cls.subjects.find(s => s.id === appData.currentSubjectId);
+      if (!sub) {
+        sub = cls.subjects[0];
+        appData.currentSubjectId = sub.id;
+      }
+      return sub;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      setTimeout(() => t.classList.add('opacity-0'), 2600);
+    }
+
+    function escapeAttr(val) {
+      return String(val ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    }
+
+    function playBeep(success = true) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = success ? 880 : 300;
+        gain.gain.value = 0.12;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, success ? 120 : 250);
+      } catch (e) {}
+    }
+
+    // ==================== SUBJECT MANAGEMENT WITHIN A CLASS ====================
+    function renderSubjectQuickTabs() {
+      const cls = getCurrentClass();
+      const activeSub = getCurrentSubject();
+      const container = document.getElementById('subjectQuickTabs');
+
+      container.innerHTML = cls.subjects.map(sub => {
+        const isActive = sub.id === activeSub.id;
+        let missingCount = 0;
+        cls.students.forEach(st => {
+          const hasMissing = sub.assignments.some(a => {
+            const status = (sub.submissions[`${st.id}_${a.id}`] || { status: 'missing' }).status;
+            return status === 'missing';
+          });
+          if (hasMissing) missingCount++;
+        });
+
+        return `
+          <button type="button" onclick="changeSubject('${sub.id}')"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border ${
+              isActive
+                ? 'bg-indigo-700 text-white border-indigo-700 shadow-2xs'
+                : 'bg-white hover:bg-indigo-50 text-slate-700 border-slate-200'
+            }">
+            <span>📖 ${escapeAttr(sub.name)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] ${
+              isActive
+                ? 'bg-white/20 text-white'
+                : (missingCount > 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700')
+            }">
+              ${missingCount > 0 ? `ค้าง ${missingCount}` : 'ครบ'}
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      const inlineSubInput = document.getElementById('inlineSubjectNameInput');
+      if (inlineSubInput && activeSub) {
+        inlineSubInput.value = activeSub.name;
+      }
+
+      const headerEl = document.getElementById('subjectAssignmentHeader');
+      if (headerEl && activeSub) {
+        headerEl.textContent = `รายการภาระงานวิชา "${activeSub.name}" — ${cls.name} (แก้ไขชื่องาน คะแนนเต็ม หรือกำหนดส่งได้ทันที)`;
+      }
+    }
+
+    function changeSubject(subjectId) {
+      appData.currentSubjectId = subjectId;
+      saveData();
+    }
+
+    function addSubjectToCurrentClass() {
+      const cls = getCurrentClass();
+      const name = document.getElementById('newSubjectNameInput').value.trim();
+      if (!name) return;
+      const newSubId = 'sub_' + Date.now();
+      cls.subjects.push({
+        id: newSubId,
+        name,
+        assignments: [],
+        submissions: {}
+      });
+      appData.currentSubjectId = newSubId;
+      document.getElementById('newSubjectNameInput').value = '';
+      closeModal('modalAddSubject');
+      saveData();
+      showToast(`เพิ่มวิชา "${name}" ใน${cls.name} เรียบร้อยแล้ว`);
+    }
+
+    function saveInlineSubjectName() {
+      const sub = getCurrentSubject();
+      const input = document.getElementById('inlineSubjectNameInput');
+      const newName = input.value.trim();
+      if (!newName) {
+        showToast('กรุณากรอกชื่อวิชาเรียน');
+        return;
+      }
+      sub.name = newName;
+      saveData();
+      showToast(`เปลี่ยนชื่อวิชาเป็น "${newName}" เรียบร้อยแล้ว`);
+    }
+
+    function deleteCurrentSubject() {
+      const cls = getCurrentClass();
+      if (cls.subjects.length <= 1) {
+        showToast('ต้องมีวิชาเรียนอย่างน้อย 1 วิชาในห้องเรียนนี้');
+        return;
+      }
+      const sub = getCurrentSubject();
+      if (!confirm(`ยืนยันการลบวิชา "${sub.name}" และข้อมูลงานทั้งหมดในวิชานี้?`)) return;
+      cls.subjects = cls.subjects.filter(s => s.id !== sub.id);
+      appData.currentSubjectId = cls.subjects[0].id;
+      saveData();
+      showToast(`ลบวิชา "${sub.name}" เรียบร้อยแล้ว`);
+    }
+
+    // ==================== PARENT SELF-CHANGE PASSWORD ====================
+    function openParentChangePasswordModal() {
+      const sel = document.getElementById('parentResetClassSelect');
+      const currentSelected = document.getElementById('parentClassFilterSelect')?.value || appData.classes[0].id;
+      sel.innerHTML = appData.classes.map(c =>
+        `<option value="${c.id}" ${c.id === currentSelected ? 'selected' : ''}>${escapeAttr(c.name)}</option>`
+      ).join('');
+      document.getElementById('parentResetCodeInput').value = document.getElementById('parentStudentIdInput')?.value.trim() || '';
+      document.getElementById('parentOldPassInput').value = '';
+      document.getElementById('parentNewPassInput').value = '';
+      openModal('modalParentChangePassword');
+    }
+
+    function saveParentNewPassword() {
+      const classId = document.getElementById('parentResetClassSelect').value;
+      const code = document.getElementById('parentResetCodeInput').value.trim();
+      const oldPass = document.getElementById('parentOldPassInput').value.trim();
+      const newPass = document.getElementById('parentNewPassInput').value.trim();
+
+      if (!code || !oldPass || !newPass) {
+        showToast('กรุณากรอกข้อมูลให้ครบทุกช่อง');
+        return;
+      }
+      if (newPass.length < 4) {
+        showToast('กรุณาตั้งรหัสผ่านใหม่อย่างน้อย 4 ตัวอักษร/ตัวเลข');
+        return;
+      }
+
+      const cls = appData.classes.find(c => c.id === classId);
+      if (!cls) return;
+      const student = cls.students.find(s => String(s.studentCode) === code);
+      if (!student) {
+        showToast(`ไม่พบรหัสนักเรียน "${code}" ใน ${cls.name}`);
+        return;
+      }
+
+      const currentPass = String(student.password || '1111');
+      if (oldPass !== currentPass) {
+        showToast('รหัสผ่านเดิมไม่ถูกต้อง หากลืมรหัสผ่านให้แจ้งคุณครูผู้ดูแลระบบ');
+        return;
+      }
+
+      student.password = newPass;
+      closeModal('modalParentChangePassword');
+      saveData();
+      document.getElementById('parentClassFilterSelect').value = classId;
+      document.getElementById('parentStudentIdInput').value = code;
+      document.getElementById('parentStudentPassInput').value = newPass;
+      renderSampleIdButtons();
+      showToast('เปลี่ยนรหัสผ่านนักเรียนเรียบร้อยแล้ว');
+    }
+
+    // ==================== MULTI-CLASS TABS, OVERVIEW & DUPLICATE ====================
+    function renderClassQuickTabs() {
+      const container = document.getElementById('classQuickTabs');
+      document.getElementById('totalClassesCountBadge').textContent = appData.classes.length;
+      container.innerHTML = appData.classes.map(c => {
+        const isActive = c.id === appData.currentClassId;
+        let missingStudents = new Set();
+        c.students.forEach(s => {
+          (c.subjects || []).forEach(sub => {
+            const hasMissing = sub.assignments.some(a => {
+              const st = (sub.submissions[`${s.id}_${a.id}`] || { status: 'missing' }).status;
+              return st === 'missing';
+            });
+            if (hasMissing) missingStudents.add(s.id);
+          });
+        });
+        return `
+          <button type="button" onclick="changeClass('${c.id}')"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 border ${
+              isActive
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+            }">
+            <span>${escapeAttr(c.name)}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] ${
+              isActive
+                ? 'bg-white/20 text-white'
+                : (missingStudents.size > 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700')
+            }">
+              ${missingStudents.size > 0 ? `ค้าง ${missingStudents.size}` : 'ครบ'}
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      const cls = getCurrentClass();
+      const inlineInput = document.getElementById('inlineClassNameInput');
+      if (inlineInput && cls) {
+        inlineInput.value = cls.name;
+      }
+    }
+
+    function openAllClassesOverviewModal() {
+      const grid = document.getElementById('allClassesOverviewGrid');
+      grid.innerHTML = appData.classes.map(c => {
+        let totalCells = 0;
+        let doneCount = 0;
+        let missingStudents = new Set();
+        const subjectNames = (c.subjects || []).map(sub => sub.name).join(', ');
+
+        c.students.forEach(s => {
+          (c.subjects || []).forEach(sub => {
+            totalCells += sub.assignments.length;
+            sub.assignments.forEach(a => {
+              const st = (sub.submissions[`${s.id}_${a.id}`] || { status: 'missing' }).status;
+              if (st === 'submitted' || st === 'late' || st === 'excused') doneCount++;
+              else missingStudents.add(s.id);
+            });
+          });
+        });
+        const pct = totalCells > 0 ? Math.round((doneCount / totalCells) * 100) : 0;
+
+        return `
+          <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h4 class="font-bold text-base text-slate-900">${escapeAttr(c.name)}</h4>
+                <p class="text-[11px] text-indigo-700 font-semibold">วิชาที่สอน: ${escapeAttr(subjectNames)}</p>
+              </div>
+              <button type="button" onclick="changeClass('${c.id}'); closeModal('modalAllClassesOverview');"
+                class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg transition">
+                เปิดจัดการ
+              </button>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center text-xs">
+              <div class="bg-white p-2 rounded-xl border border-slate-200">
+                <div class="text-slate-500">นักเรียน</div>
+                <div class="font-bold text-slate-900 text-sm mt-0.5">${c.students.length} คน</div>
+              </div>
+              <div class="bg-white p-2 rounded-xl border border-slate-200">
+                <div class="text-slate-500">จำนวนวิชา</div>
+                <div class="font-bold text-indigo-600 text-sm mt-0.5">${(c.subjects || []).length} วิชา</div>
+              </div>
+              <div class="bg-white p-2 rounded-xl border border-slate-200">
+                <div class="text-slate-500">คนค้างส่ง</div>
+                <div class="font-bold ${missingStudents.size > 0 ? 'text-rose-600' : 'text-emerald-600'} text-sm mt-0.5">${missingStudents.size} คน</div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-semibold text-slate-600 mb-1">
+                <span>ความคืบหน้าการส่งงานรวมทุกวิชา</span>
+                <span>${pct}%</span>
+              </div>
+              <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                <div class="bg-indigo-600 h-full rounded-full" style="width:${pct}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      openModal('modalAllClassesOverview');
+    }
+
+    function openDuplicateClassModal() {
+      const current = getCurrentClass();
+      const sub = getCurrentSubject();
+      const others = appData.classes.filter(c => c.id !== current.id);
+      if (others.length === 0) {
+        showToast('กรุณาเพิ่มห้องเรียนอื่นก่อน จึงจะคัดลอกงานข้ามห้องได้');
+        return;
+      }
+      if (sub.assignments.length === 0) {
+        showToast('วิชาปัจจุบันยังไม่มีรายการงานให้คัดลอก');
+        return;
+      }
+      const sel = document.getElementById('copyTargetClassSelect');
+      sel.innerHTML = others.map(c => `<option value="${c.id}">${escapeAttr(c.name)}</option>`).join('');
+      openModal('modalDuplicateAssignments');
+    }
+
+    function executeDuplicateAssignments() {
+      const sourceSub = getCurrentSubject();
+      const targetId = document.getElementById('copyTargetClassSelect').value;
+      const targetClass = appData.classes.find(c => c.id === targetId);
+      if (!targetClass) return;
+
+      let targetSub = targetClass.subjects.find(s => s.name === sourceSub.name);
+      if (!targetSub) {
+        targetSub = {
+          id: 'sub_' + Date.now(),
+          name: sourceSub.name,
+          assignments: [],
+          submissions: {}
+        };
+        targetClass.subjects.push(targetSub);
+      }
+
+      let addedCount = 0;
+      sourceSub.assignments.forEach((a, idx) => {
+        const alreadyExists = targetSub.assignments.some(ta => ta.title === a.title);
+        if (!alreadyExists) {
+          targetSub.assignments.push({
+            id: 'a_' + Date.now() + '_' + idx,
+            title: a.title,
+            maxScore: a.maxScore,
+            dueDate: a.dueDate
+          });
+          addedCount++;
+        }
+      });
+
+      closeModal('modalDuplicateAssignments');
+      saveData();
+      showToast(`คัดลอกงานวิชา "${sourceSub.name}" จำนวน ${addedCount} รายการไปยัง "${targetClass.name}" เรียบร้อยแล้ว`);
+    }
+
+    // ==================== PRINTABLE STUDENT QR & BARCODE CARDS ====================
+    function openQrCardsModal() {
+      const cls = getCurrentClass();
+      if (cls.students.length === 0) {
+        showToast('ยังไม่มีรายชื่อนักเรียนในห้องนี้');
+        return;
+      }
+      openModal('modalQrCards');
+      renderStudentCodeCards();
+    }
+
+    function renderStudentCodeCards() {
+      const cls = getCurrentClass();
+      const area = document.getElementById('printQrArea');
+      const mode = document.getElementById('codeTypeSelect')?.value || 'both';
+
+      area.innerHTML = cls.students.map(s => `
+        <div class="border border-slate-300 rounded-xl p-3 text-center flex flex-col items-center justify-between bg-white space-y-2">
+          <div class="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full">${escapeAttr(cls.name)}</div>
+          <div class="flex flex-col items-center justify-center gap-1.5 w-full">
+            ${mode === 'both' || mode === 'qr' ? `<div id="qr_box_${s.id}" class="p-1 bg-white"></div>` : ''}
+            ${mode === 'both' || mode === 'barcode' ? `<svg id="bar_box_${s.id}" class="max-w-full h-12"></svg>` : ''}
+          </div>
+          <div>
+            <div class="font-bold text-xs text-slate-900 leading-snug">${escapeAttr(s.name)}</div>
+            <div class="text-[11px] font-mono font-bold text-slate-600">เลขที่ ${escapeAttr(s.no)} · รหัส ${escapeAttr(s.studentCode)}</div>
+          </div>
+        </div>
+      `).join('');
+
+      setTimeout(() => {
+        cls.students.forEach(s => {
+          if (mode === 'both' || mode === 'qr') {
+            const box = document.getElementById(`qr_box_${s.id}`);
+            if (box && typeof QRCode !== 'undefined') {
+              box.innerHTML = '';
+              new QRCode(box, {
+                text: String(s.studentCode),
+                width: mode === 'qr' ? 104 : 76,
+                height: mode === 'qr' ? 104 : 76,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff'
+              });
+            }
+          }
+          if (mode === 'both' || mode === 'barcode') {
+            const barEl = document.getElementById(`bar_box_${s.id}`);
+            if (barEl && typeof JsBarcode !== 'undefined') {
+              try {
+                JsBarcode(barEl, String(s.studentCode), {
+                  format: 'CODE128',
+                  width: 1.6,
+                  height: 36,
+                  displayValue: true,
+                  fontSize: 11,
+                  margin: 2
+                });
+              } catch (e) {}
+            }
+          }
+        });
+      }, 60);
+    }
+
+    // ==================== GOOGLE SHEETS SYNC ====================
+    function renderSheetsStatus() {
+      const banner = document.getElementById('cloudSyncBanner');
+      const hasUrl = Boolean((appData.sheetsWebAppUrl || '').trim());
+      if (hasUrl) {
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function openSheetsConfigModal() {
+      document.getElementById('sheetsWebAppUrlInput').value = appData.sheetsWebAppUrl || '';
+      openModal('modalSheetsConfig');
+    }
+
+    function saveSheetsConfig() {
+      const url = document.getElementById('sheetsWebAppUrlInput').value.trim();
+      appData.sheetsWebAppUrl = url;
+      saveData();
+      showToast(url ? 'บันทึกลิงก์ Google Sheets แล้ว' : 'ยกเลิกการเชื่อมต่อ Google Sheets แล้ว');
+    }
+
+    function copyAppsScriptCode() {
+      const code = document.getElementById('appsScriptCodeBlock').textContent;
+      navigator.clipboard.writeText(code);
+      showToast('คัดลอกโค้ด Apps Script แล้ว');
+    }
+
+    async function pushToGoogleSheets() {
+      const url = (appData.sheetsWebAppUrl || document.getElementById('sheetsWebAppUrlInput').value || '').trim();
+      if (!url) {
+        showToast('กรุณาใส่ Web App URL ของ Google Sheets ก่อน');
+        return;
+      }
+      appData.sheetsWebAppUrl = url;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch (e) {}
+      renderSheetsStatus();
+
+      const payloadToSync = {
+        currentClassId: appData.currentClassId,
+        currentSubjectId: appData.currentSubjectId,
+        classes: appData.classes
+      };
+
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ payload: payloadToSync })
+        });
+        showToast('ส่งข้อมูลทุกห้องขึ้น Google Sheets แล้ว');
+      } catch (err) {
+        showToast('ไม่สามารถส่งข้อมูลได้ กรุณาตรวจสอบลิงก์ Web App URL');
+      }
+    }
+
+    async function pullFromGoogleSheets() {
+      const url = (appData.sheetsWebAppUrl || document.getElementById('sheetsWebAppUrlInput').value || '').trim();
+      if (!url) {
+        showToast('กรุณาใส่ Web App URL ของ Google Sheets ก่อน');
+        return;
+      }
+      appData.sheetsWebAppUrl = url;
+      try {
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json && json.data && Array.isArray(json.data.classes) && json.data.classes.length > 0) {
+          appData.classes = normalizeDataStructure(json.data).classes;
+          if (json.data.currentClassId) appData.currentClassId = json.data.currentClassId;
+          if (json.data.currentSubjectId) appData.currentSubjectId = json.data.currentSubjectId;
+          saveData();
+          showToast('ดึงข้อมูลล่าสุดจาก Google Sheets เรียบร้อยแล้ว');
+        } else {
+          showToast('ยังไม่มีข้อมูลบนชีต หรือยังไม่ได้กดส่งข้อมูลขึ้นชีต');
+        }
+      } catch (err) {
+        showToast('ดึงข้อมูลไม่สำเร็จ กรุณาตรวจสอบสิทธิ์การเข้าถึง (Anyone) ของ Web App');
+      }
+    }
+
+    // ==================== AUTH & PORTAL VISIBILITY ====================
+    function openTeacherLoginModal() {
+      document.getElementById('teacherPinInput').value = '';
+      document.getElementById('loginErrorMsg').classList.add('hidden');
+      openModal('modalTeacherLogin');
+    }
+
+    function verifyTeacherLogin() {
+      const entered = document.getElementById('teacherPinInput').value.trim();
+      const validPin = appData.teacherPin || DEFAULT_PIN;
+      if (entered === validPin) {
+        isTeacherAuthenticated = true;
+        closeModal('modalTeacherLogin');
+        updatePortalView();
+        showToast('เข้าสู่โหมดคุณครูผู้ดูแลระบบเรียบร้อยแล้ว');
+      } else {
+        document.getElementById('loginErrorMsg').classList.remove('hidden');
+        document.getElementById('teacherPinInput').focus();
+      }
+    }
+
+    function logoutTeacher() {
+      stopQrCamera();
+      isTeacherAuthenticated = false;
+      updatePortalView();
+      showToast('ปิดโหมดครูแล้ว (แสดงหน้าสำหรับผู้ปกครอง)');
+    }
+
+    function saveNewTeacherPin() {
+      const newPin = document.getElementById('newTeacherPinInput').value.trim();
+      if (newPin.length < 4) {
+        showToast('กรุณาตั้งรหัสผ่านอย่างน้อย 4 ตัวอักษร/ตัวเลข');
+        return;
+      }
+      appData.teacherPin = newPin;
+      document.getElementById('newTeacherPinInput').value = '';
+      closeModal('modalChangePin');
+      saveData();
+      showToast('เปลี่ยนรหัสผ่านโหมดคุณครูเรียบร้อยแล้ว');
+    }
+
+    function updatePortalView() {
+      const teacherPortal = document.getElementById('teacherPortal');
+      const parentPortal = document.getElementById('parentPortal');
+      const btnOpenLogin = document.getElementById('btnOpenTeacherLogin');
+      const teacherControls = document.getElementById('teacherLoggedInControls');
+
+      if (isTeacherAuthenticated) {
+        teacherPortal.classList.remove('hidden');
+        parentPortal.classList.add('hidden');
+        btnOpenLogin.classList.add('hidden');
+        teacherControls.classList.remove('hidden');
+        renderAll();
+      } else {
+        teacherPortal.classList.add('hidden');
+        parentPortal.classList.remove('hidden');
+        btnOpenLogin.classList.remove('hidden');
+        teacherControls.classList.add('hidden');
+        renderParentClassDropdown();
+        renderSampleIdButtons();
+      }
+    }
+
+    // ==================== BULK CHECK, RANDOM PASSWORDS & COPY PASSWORDS ====================
+    function openBulkCheckModal() {
+      const cls = getCurrentClass();
+      const sub = getCurrentSubject();
+      if (sub.assignments.length === 0 || cls.students.length === 0) {
+        showToast('กรุณาเพิ่มรายชื่อนักเรียนและภาระงานในวิชานี้ก่อนใช้งาน');
+        return;
+      }
+      const sel = document.getElementById('bulkAssignSelect');
+      sel.innerHTML = sub.assignments.map(a =>
+        `<option value="${a.id}">${escapeAttr(a.title)} (เต็ม ${a.maxScore})</option>`
+      ).join('');
+      openModal('modalBulkCheck');
+    }
+
+    function applyBulkCheck() {
+      const cls = getCurrentClass();
+      const sub = getCurrentSubject();
+      const assignId = document.getElementById('bulkAssignSelect').value;
+      const mode = document.getElementById('bulkModeSelect').value;
+      const assign = sub.assignments.find(a => a.id === assignId);
+      if (!assign) return;
+
+      cls.students.forEach(s => {
+        const key = `${s.id}_${assignId}`;
+        const current = sub.submissions[key] || { status: 'missing', score: '' };
+        if (mode === 'missing_only') {
+          if (current.status === 'missing') {
+            sub.submissions[key] = { status: 'submitted', score: assign.maxScore };
+          }
+        } else if (mode === 'all_submitted') {
+          sub.submissions[key] = { status: 'submitted', score: assign.maxScore };
+        } else if (mode === 'all_missing') {
+          sub.submissions[key] = { status: 'missing', score: '' };
+        }
+      });
+
+      closeModal('modalBulkCheck');
+      saveData();
+      showToast(`อัปเดตสถานะงาน "${assign.title}" เรียบร้อยแล้ว`);
+    }
+
+    function randomizeAllStudentPasswords() {
+      const cls = getCurrentClass();
+      if (cls.students.length === 0) {
+        showToast('ยังไม่มีรายชื่อนักเรียนในห้องนี้');
+        return;
+      }
+      if (!confirm(`ต้องการสุ่มรหัสผ่านใหม่ (4 หลัก) ให้นักเรียนทุกคนใน "${cls.name}" ใช่หรือไม่?`)) return;
+      cls.students.forEach(s => {
+        s.password = String(Math.floor(1000 + Math.random() * 9000));
+      });
+      saveData();
+      showToast('สุ่มรหัสผ่านใหม่ให้นักเรียนทั้งห้องเรียบร้อยแล้ว');
+    }
+
+    function copyAllStudentPasswords() {
+      const cls = getCurrentClass();
+      if (cls.students.length === 0) {
+        showToast('ยังไม่มีรายชื่อนักเรียนในห้องนี้');
+        return;
+      }
+      const lines = cls.students.map(s =>
+        `เลขที่ ${s.no} ${s.name} | รหัสประจำตัว: ${s.studentCode} | รหัสผ่าน: ${s.password || '1111'}`
+      );
+      const text = `🔑 ข้อมูลเข้าระบบตรวจสอบงานค้างสำหรับผู้ปกครอง\n${cls.name}\n${lines.join('\n')}`;
+      navigator.clipboard.writeText(text);
+      showToast('คัดลอกรหัสประจำตัวและรหัสผ่านนักเรียนทั้งห้องแล้ว');
+    }
+
+    // ==================== BACKUP & RESTORE JSON ====================
+    function backupDataJSON() {
+      const dataStr = JSON.stringify(appData, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `สำรองข้อมูลเช็กงานทุกห้อง_${getTodayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('ดาวน์โหลดไฟล์สำรองข้อมูลทุกห้อง (.json) เรียบร้อยแล้ว');
+    }
+
+    function restoreDataJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || !Array.isArray(parsed.classes) || parsed.classes.length === 0) {
+            showToast('ไฟล์ไม่ถูกต้อง กรุณาเลือกไฟล์สำรองข้อมูลของระบบนี้');
+            return;
+          }
+          if (!confirm('ยืนยันการกู้คืนข้อมูลจากไฟล์นี้? ข้อมูลปัจจุบันในเครื่องจะถูกแทนที่ด้วยข้อมูลในไฟล์สำรอง')) {
+            return;
+          }
+          appData = normalizeDataStructure(parsed);
+          saveData();
+          showToast('กู้คืนข้อมูลจากไฟล์สำรองเรียบร้อยแล้ว');
+        } catch (err) {
+          showToast('ไม่สามารถอ่านไฟล์ได้ กรุณาตรวจสอบไฟล์อีกครั้ง');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== SCAN WORK FEATURE ====================
+    function openScanModal() {
+      const sub = getCurrentSubject();
+      if (sub.assignments.length === 0) {
+        showToast('กรุณาเพิ่มภาระงานอย่างน้อย 1 ชิ้นในวิชานี้ก่อนสแกนเช็กงาน');
+        return;
+      }
+      const sel = document.getElementById('scanAssignmentSelect');
+      sel.innerHTML = sub.assignments.map(a =>
+        `<option value="${a.id}">[${escapeAttr(sub.name)}] ${escapeAttr(a.title)} (เต็ม ${a.maxScore})</option>`
+      ).join('');
+      syncScanDefaultScore();
+      document.getElementById('scanFeedbackBanner').classList.add('hidden');
+      document.getElementById('scanManualCodeInput').value = '';
+      openModal('modalScanWork');
+      setTimeout(() => document.getElementById('scanManualCodeInput').focus(), 100);
+    }
+
+    function closeScanModal() {
+      stopQrCamera();
+      closeModal('modalScanWork');
+    }
+
+    function syncScanDefaultScore() {
+      const sub = getCurrentSubject();
+      const assignId = document.getElementById('scanAssignmentSelect').value;
+      const assign = sub.assignments.find(a => a.id === assignId);
+      if (assign) {
+        document.getElementById('scanScoreInput').value = assign.maxScore;
+      }
+    }
+
+    function toggleQrCamera() {
+      if (isCameraRunning) {
+        stopQrCamera();
+      } else {
+        startQrCamera();
+      }
+    }
+
+    function startQrCamera() {
+      if (typeof Html5Qrcode === 'undefined') {
+        showToast('ไม่สามารถโหลดโมดูลกล้องสแกนได้ กรุณาตรวจสอบอินเทอร์เน็ต');
+        return;
+      }
+      const wrapper = document.getElementById('qrReaderWrapper');
+      const btn = document.getElementById('btnToggleCamera');
+      wrapper.classList.remove('hidden');
+      btn.textContent = 'ปิดกล้องสแกน';
+      btn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition';
+
+      html5QrScanner = new Html5Qrcode('qrReader');
+      html5QrScanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText) => {
+          const now = Date.now();
+          if (decodedText === lastScannedCode && now - lastScannedTime < 2200) return;
+          lastScannedCode = decodedText;
+          lastScannedTime = now;
+          processScannedCode(decodedText);
+        },
+        () => {}
+      ).then(() => {
+        isCameraRunning = true;
+      }).catch(() => {
+        wrapper.classList.add('hidden');
+        btn.textContent = 'เปิดกล้องสแกน QR / บาร์โค้ด';
+        btn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition';
+        showToast('ไม่สามารถเปิดกล้องได้ (กรุณาอนุญาตสิทธิ์กล้อง หรือใช้ช่องกรอก/ยิงบาร์โค้ดด้านล่าง)');
+      });
+    }
+
+    function stopQrCamera() {
+      const wrapper = document.getElementById('qrReaderWrapper');
+      const btn = document.getElementById('btnToggleCamera');
+      if (html5QrScanner && isCameraRunning) {
+        html5QrScanner.stop().then(() => {
+          html5QrScanner.clear();
+          isCameraRunning = false;
+        }).catch(() => { isCameraRunning = false; });
+      }
+      if (wrapper) wrapper.classList.add('hidden');
+      if (btn) {
+        btn.textContent = 'เปิดกล้องสแกน QR / บาร์โค้ด';
+        btn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition';
+      }
+    }
+
+    function processScannedCode(rawCode) {
+      const code = String(rawCode || '').trim();
+      const inputEl = document.getElementById('scanManualCodeInput');
+      inputEl.value = '';
+      if (!code) return;
+
+      const cls = getCurrentClass();
+      const currentSub = getCurrentSubject();
+      const assignId = document.getElementById('scanAssignmentSelect').value;
+      const selectedAssign = currentSub.assignments.find(a => a.id === assignId);
+      const statusVal = document.getElementById('scanStatusSelect').value || 'submitted';
+      const scoreVal = document.getElementById('scanScoreInput').value;
+      const banner = document.getElementById('scanFeedbackBanner');
+
+      let targetCls = cls;
+      let student = cls.students.find(s => String(s.studentCode) === code);
+      if (!student) {
+        for (const c of appData.classes) {
+          const found = c.students.find(s => String(s.studentCode) === code);
+          if (found) {
+            targetCls = c;
+            student = found;
+            break;
+          }
+        }
+      }
+
+      if (!student) {
+        playBeep(false);
+        banner.className = 'rounded-xl p-3 text-sm font-semibold border bg-rose-50 border-rose-200 text-rose-700';
+        banner.textContent = `❌ ไม่พบรหัสนักเรียน "${code}" ในระบบ`;
+        banner.classList.remove('hidden');
+        return;
+      }
+
+      let targetSub = targetCls.id === cls.id
+        ? currentSub
+        : (targetCls.subjects.find(s => s.name === currentSub.name) || targetCls.subjects[0]);
+
+      let targetAssign = targetSub.id === currentSub.id
+        ? selectedAssign
+        : (selectedAssign ? targetSub.assignments.find(a => a.title === selectedAssign.title) : null) || targetSub.assignments[0];
+
+      if (!targetAssign) {
+        playBeep(false);
+        banner.className = 'rounded-xl p-3 text-sm font-semibold border bg-amber-50 border-amber-200 text-amber-800';
+        banner.textContent = `⚠️ ${targetCls.name} (วิชา ${targetSub.name}) ยังไม่มีรายการภาระงาน`;
+        banner.classList.remove('hidden');
+        return;
+      }
+
+      const key = `${student.id}_${targetAssign.id}`;
+      targetSub.submissions[key] = {
+        status: statusVal,
+        score: scoreVal !== '' ? Number(scoreVal) : targetAssign.maxScore
+      };
+
+      playBeep(true);
+      saveData();
+
+      const timeStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      banner.className = 'rounded-xl p-3 text-sm font-semibold border bg-emerald-50 border-emerald-200 text-emerald-800';
+      banner.textContent = `✅ บันทึกสำเร็จ [${targetCls.name} · ${targetSub.name}]: เลขที่ ${student.no} ${student.name} (${targetAssign.title} · ${scoreVal} คะแนน)`;
+      banner.classList.remove('hidden');
+
+      scanLogs.unshift({
+        time: timeStr,
+        className: `${targetCls.name} · ${targetSub.name}`,
+        studentName: `เลขที่ ${student.no} ${student.name}`,
+        code: student.studentCode,
+        assignTitle: targetAssign.title,
+        score: scoreVal,
+        statusLabel: STATUS_CONFIG[statusVal].label
+      });
+      renderScanLogs();
+    }
+
+    function renderScanLogs() {
+      document.getElementById('scanSessionCount').textContent = scanLogs.length;
+      const list = document.getElementById('scanHistoryList');
+      if (scanLogs.length === 0) {
+        list.innerHTML = '<div class="p-3 text-center text-slate-400">ยังไม่มีรายการสแกนในรอบนี้</div>';
+        return;
+      }
+      list.innerHTML = scanLogs.map(item => `
+        <div class="flex items-center justify-between px-3 py-2 bg-white">
+          <div>
+            <span class="text-[10px] font-bold bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded mr-1">${escapeAttr(item.className)}</span>
+            <span class="font-bold text-slate-800">${escapeAttr(item.studentName)}</span>
+            <span class="font-mono text-slate-500">(${escapeAttr(item.code)})</span>
+            <div class="text-[11px] text-slate-500">${escapeAttr(item.assignTitle)} · ${escapeAttr(item.score)} คะแนน</div>
+          </div>
+          <div class="text-right">
+            <span class="font-semibold text-emerald-700">${item.statusLabel}</span>
+            <div class="text-[10px] text-slate-400">${item.time}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function clearScanLog() {
+      scanLogs = [];
+      renderScanLogs();
+    }
+
+    // ==================== CLASS MANAGEMENT & INLINE RENAME ====================
+    function changeClass(id) {
+      appData.currentClassId = id;
+      const cls = getCurrentClass();
+      appData.currentSubjectId = cls.subjects[0].id;
+      saveData();
+    }
+
+    function saveInlineClassName() {
+      const cls = getCurrentClass();
+      const input = document.getElementById('inlineClassNameInput');
+      const newName = input.value.trim();
+      if (!newName) {
+        showToast('กรุณากรอกชื่อห้องเรียน');
+        return;
+      }
+      cls.name = newName;
+      saveData();
+      showToast(`บันทึกชื่อห้องเป็น "${newName}" แล้ว`);
+    }
+
+    function addClass() {
+      const name = document.getElementById('newClassNameInput').value.trim();
+      const firstSubName = document.getElementById('newClassFirstSubjectInput').value.trim() || 'ภาษาไทย';
+      if (!name) return;
+      const newId = 'c_' + Date.now();
+      const newSubId = 'sub_' + Date.now();
+      appData.classes.push({
+        id: newId,
+        name,
+        students: [],
+        subjects: [
+          { id: newSubId, name: firstSubName, assignments: [], submissions: {} }
+        ]
+      });
+      appData.currentClassId = newId;
+      appData.currentSubjectId = newSubId;
+      document.getElementById('newClassNameInput').value = '';
+      closeModal('modalAddClass');
+      saveData();
+      showToast(`เพิ่ม "${name}" (วิชา ${firstSubName}) เรียบร้อยแล้ว`);
+    }
+
+    function deleteCurrentClass() {
+      if (appData.classes.length <= 1) {
+        showToast('ต้องมีห้องเรียนอย่างน้อย 1 ห้องในระบบ');
+        return;
+      }
+      const cls = getCurrentClass();
+      if (!confirm(`ยืนยันการลบ "${cls.name}" และข้อมูลงานทุกวิชาในห้องนี้?`)) return;
+      appData.classes = appData.classes.filter(c => c.id !== cls.id);
+      appData.currentClassId = appData.classes[0].id;
+      appData.currentSubjectId = appData.classes[0].subjects[0].id;
+      saveData();
+      showToast('ลบห้องเรียนเรียบร้อยแล้ว');
+    }
+
+    // ==================== SUMMARY CARDS ====================
+    function renderSummaryCards() {
+      const cls = getCurrentClass();
+      const sub = getCurrentSubject();
+      const totalStudents = cls.students.length;
+      const totalAssignments = sub.assignments.length;
+      const totalCells = totalStudents * totalAssignments;
+      let doneCount = 0;
+      let missingStudents = new Set();
+
+      cls.students.forEach(s => {
+        sub.assignments.forEach(a => {
+          const item = sub.submissions[`${s.id}_${a.id}`];
+          const status = item ? item.status : 'missing';
+          if (status === 'submitted' || status === 'late' || status === 'excused') {
+            doneCount++;
+          } else {
+            missingStudents.add(s.id);
+          }
+        });
+      });
+
+      const pct = totalCells > 0 ? Math.round((doneCount / totalCells) * 100) : 0;
+
+      document.getElementById('summaryCards').innerHTML = `
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="text-xs font-semibold text-slate-500">ห้องเรียน / วิชาปัจจุบัน</div>
+          <div class="text-lg font-bold text-slate-900 mt-1 truncate">${escapeAttr(cls.name)} · <span class="text-indigo-600">${escapeAttr(sub.name)}</span></div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="text-xs font-semibold text-slate-500">นักเรียนในห้อง / งานวิชานี้</div>
+          <div class="text-2xl font-bold text-indigo-600 mt-1">${totalStudents} <span class="text-xs font-normal text-slate-500">คน</span> · ${totalAssignments} <span class="text-xs font-normal text-slate-500">ชิ้น</span></div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="flex justify-between text-xs font-semibold text-slate-500">
+            <span>ความคืบหน้าวิชานี้</span>
+            <span class="text-indigo-600 font-bold">${pct}%</span>
+          </div>
+          <div class="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
+            <div class="bg-indigo-600 h-full rounded-full transition-all" style="width:${pct}%"></div>
+          </div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="text-xs font-semibold text-slate-500">นักเรียนที่ค้างส่งวิชานี้</div>
+          <div class="text-2xl font-bold text-rose-600 mt-1">${missingStudents.size} <span class="text-sm font-normal text-slate-500">คน</span></div>
+        </div>
+      `;
+    }
+
+    // ==================== ASSIGNMENTS & INLINE EDITING ====================
+    function renderAssignmentTable() {
+      const cls = getCurrentClass();
+      const sub = getCurrentSubject();
+      const query = document.getElementById('searchStudentInput').value.toLowerCase().trim();
+      const missingOnly = document.getElementById('filterMissingOnly').checked;
+      const overdueOnly = document.getElementById('filterOverdueOnly').checked;
+      const today = getTodayStr();
+
+      const bar = document.getElementById('assignmentListBar');
+      if (sub.assignments.length === 0) {
+        bar.innerHTML = `<div class="col-span-full text-xs text-slate-400 py-2">ยังไม่มีรายการภาระงานในวิชา "${escapeAttr(sub.name)}" กดปุ่ม "+ สั่งงานใหม่" เพื่อเริ่มต้น</div>`;
+      } else {
+        bar.innerHTML = sub.assignments.map(a => {
+          let doneForAssign = 0;
+          cls.students.forEach(s => {
+            const st = (sub.submissions[`${s.id}_${a.id}`] || { status: 'missing' }).status;
+            if (st === 'submitted' || st === 'late' || st === 'excused') doneForAssign++;
+          });
+          const assignPct = cls.students.length > 0 ? Math.round((doneForAssign / cls.students.length) * 100) : 0;
+          const isOverdue = a.dueDate && a.dueDate < today;
+
+          return `
+            <div class="bg-white border ${isOverdue ? 'border-rose-200' : 'border-slate-200'} text-slate-800 p-3 rounded-xl text-xs shadow-2xs space-y-2 flex flex-col justify-between">
+              <div class="flex items-center gap-1.5">
+                <input type="text" value="${escapeAttr(a.title)}" onchange="updateAssignmentField('${a.id}', 'title', this.value)"
+                  class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 font-bold text-slate-800 focus:border-indigo-600 focus:bg-white focus:outline-none"
+                  title="แก้ไขชื่องาน">
+                <button type="button" onclick="deleteAssignment('${a.id}')" class="text-slate-400 hover:text-rose-600 font-bold px-1.5 text-sm" title="ลบชิ้นงานนี้">×</button>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <div class="flex items-center gap-1">
+                  <span class="text-slate-500">เต็ม:</span>
+                  <input type="number" min="1" value="${escapeAttr(a.maxScore)}" onchange="updateAssignmentField('${a.id}', 'maxScore', this.value)"
+                    class="bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-0.5 font-semibold text-center w-12 focus:border-indigo-600 focus:bg-white focus:outline-none">
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-slate-500">ส่ง:</span>
+                  <input type="date" value="${escapeAttr(a.dueDate || '')}" onchange="updateAssignmentField('${a.id}', 'dueDate', this.value)"
+                    class="bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-0.5 focus:border-indigo-600 focus:bg-white focus:outline-none">
+                </div>
+              </div>
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-semibold text-slate-600">ส่งแล้ว ${doneForAssign}/${cls.students.length} คน (${assignPct}%)</span>
+                  ${isOverdue ? '<span class="text-rose-600 font-bold">เลยกำหนด</span>' : '<span class="text-slate-400">ปกติ</span>'}
+                </div>
+                <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                  <div class="bg-emerald-500 h-full rounded-full" style="width:${assignPct}%"></div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const thead = document.getElementById('assignmentTableHead');
+      thead.innerHTML = `
+        <tr>
+          <th class="px-3 py-3 text-center w-14">เลขที่</th>
+          <th class="px-3 py-3 w-28">รหัสนักเรียน</th>
+          <th class="px-3 py-3 w-24">รหัสผ่าน</th>
+          <th class="px-3 py-3 min-w-[190px]">ชื่อ - นามสกุล</th>
+          ${sub.assignments.map(a => `
+            <th class="px-3 py-3 text-center min-w-[165px]">
+              <div class="font-bold text-slate-800">${escapeAttr(a.title)}</div>
+              <div class="text-[11px] font-normal text-slate-500">เต็ม ${escapeAttr(a.maxScore)} | ส่ง ${escapeAttr(a.dueDate || '-')}</div>
+            </th>
+          `).join('')}
+          <th class="px-3 py-3 text-center w-24">คะแนนรวม</th>
+          <th class="px-2 py-3 text-center w-14">จัดการ</th>
+        </tr>
+      `;
+
+      const tbody = document.getElementById('assignmentTableBody');
+      const filtered = cls.students.filter(s => {
+        const matchSearch = !query ||
+          s.name.toLowerCase().includes(query) ||
+          String(s.no) === query ||
+          String(s.studentCode).toLowerCase().includes(query);
+        if (!matchSearch) return false;
+        if (missingOnly) {
+          const hasMissing = sub.assignments.some(a => {
+            const st = (sub.submissions[`${s.id}_${a.id}`] || { status: 'missing' }).status;
+            return st === 'missing';
+          });
+          if (!hasMissing) return false;
+        }
+        if (overdueOnly) {
+          const hasOverdueMissing = sub.assignments.some(a => {
+            const st = (sub.submissions[`${s.id}_${a.id}`] || { status: 'missing' }).status;
+            return st === 'missing' && a.dueDate && a.dueDate < today;
+          });
+          if (!hasOverdueMissing) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${6 + sub.assignments.length}" class="text-center py-8 text-slate-400">ไม่พบข้อมูลนักเรียนที่ตรงกับเงื่อนไข</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => {
+        let totalScore = 0;
+        const cells = sub.assignments.map(a => {
+          const key = `${s.id}_${a.id}`;
+          const item = sub.submissions[key] || { status: 'missing', score: '' };
+          const cfg = STATUS_CONFIG[item.status] || STATUS_CONFIG.missing;
+          if (item.score !== '' && !isNaN(Number(item.score))) {
+            totalScore += Number(item.score);
+          }
+
+          return `
+            <td class="px-3 py-2.5 text-center">
+              <div class="flex items-center justify-center gap-1.5">
+                <button type="button" onclick="cycleSubmissionStatus('${s.id}', '${a.id}')"
+                  class="badge-transition px-2.5 py-1 rounded-lg text-xs font-semibold border ${cfg.cls} whitespace-nowrap">
+                  ${cfg.label}
+                </button>
+                <input type="number" min="0" max="${escapeAttr(a.maxScore)}" value="${escapeAttr(item.score)}"
+                  onchange="updateScore('${s.id}', '${a.id}', this.value)"
+                  placeholder="คะแนน"
+                  class="w-14 bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-1 text-xs text-center font-semibold focus:border-indigo-600 focus:bg-white focus:outline-none">
+              </div>
+            </td>
+          `;
+        }).join('');
+
+        return `
+          <tr class="hover:bg-slate-50/90 transition-colors">
+            <td class="px-2 py-2.5 text-center">
+              <input type="number" min="1" value="${escapeAttr(s.no)}" onchange="updateStudentField('${s.id}', 'no', this.value)"
+                class="w-12 border border-transparent hover:border-slate-300 focus:border-indigo-600 rounded px-1 py-1 text-center font-semibold text-slate-600 text-xs focus:outline-none">
+            </td>
+            <td class="px-2 py-2.5">
+              <input type="text" value="${escapeAttr(s.studentCode)}" onchange="updateStudentField('${s.id}', 'studentCode', this.value)"
+                class="w-24 bg-slate-50 border border-slate-200 focus:border-indigo-600 focus:bg-white rounded-lg px-2 py-1 font-mono text-xs font-semibold text-slate-700 focus:outline-none">
+            </td>
+            <td class="px-2 py-2.5">
+              <input type="text" value="${escapeAttr(s.password || '1111')}" onchange="updateStudentField('${s.id}', 'password', this.value)"
+                class="w-20 bg-indigo-50/40 border border-indigo-100 focus:border-indigo-600 focus:bg-white rounded-lg px-2 py-1 font-mono text-xs font-bold text-indigo-700 text-center focus:outline-none"
+                title="รหัสผ่านสำหรับผู้ปกครองเข้าดู (แก้ไขได้หากผู้ปกครองลืม)">
+            </td>
+            <td class="px-2 py-2.5">
+              <input type="text" value="${escapeAttr(s.name)}" onchange="updateStudentField('${s.id}', 'name', this.value)"
+                class="w-full min-w-[175px] border border-transparent hover:border-slate-300 focus:border-indigo-600 rounded-lg px-2 py-1 font-semibold text-slate-900 text-xs sm:text-sm focus:outline-none">
+            </td>
+            ${cells}
+            <td class="px-3 py-2.5 text-center font-bold text-indigo-700">${totalScore}</td>
+            <td class="px-2 py-2.5 text-center">
+              <button type="button" onclick="deleteStudent('${s.id}')" class="text-xs text-slate-400 hover:text-rose-600 font-semibold" title="ลบนักเรียน">ลบ</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateStudentField(studentId, field, val) {
+      const cls = getCurrentClass();
+      const student = cls.students.find(s => s.id === studentId);
+      if (!student) return;
+      const trimmed = String(val).trim();
+      if (field === 'no') {
+        student.no = Number(trimmed) || student.no;
+      } else if (field === 'studentCode' && trimmed) {
+        student.studentCode = trimmed;
+      } else if (field === 'password' && trimmed) {
+        student.password = trimmed;
+      } else if (field === 'name' && trimmed) {
+        student.name = trimmed;
+      }
+      saveData();
+      showToast('บันทึกการแก้ไขข้อมูลนักเรียนแล้ว');
+    }
+
+    function updateAssignmentField(assignId, field, val) {
+      const sub = getCurrentSubject();
+      const assign = sub.assignments.find(a => a.id === assignId);
+      if (!assign) return;
+      if (field === 'title' && String(val).trim()) {
+        assign.title = String(val).trim();
+      } else if (field === 'maxScore') {
+        assign.maxScore = Number(val) || 10;
+      } else if (field === 'dueDate') {
+        assign.dueDate = val;
+      }
+      saveData();
+      showToast('บันทึกการแก้ไขภาระงานแล้ว');
+    }
+
+    function cycleSubmissionStatus(studentId, assignId) {
+      const sub = getCurrentSubject();
+      const key = `${studentId}_${assignId}`;
+      const current = (sub.submissions[key] || { status: 'missing', score: '' }).status;
+      const next = STATUS_CYCLE[(STATUS_CYCLE.indexOf(current) + 1) % STATUS_CYCLE.length];
+      const assign = sub.assignments.find(a => a.id === assignId);
+      let score = (sub.submissions[key] || {}).score ?? '';
+      if (next === 'submitted' && score === '' && assign) {
+        score = assign.maxScore;
+      }
+      sub.submissions[key] = { status: next, score };
+      saveData();
+    }
+
+    function updateScore(studentId, assignId, val) {
+      const sub = getCurrentSubject();
+      const key = `${studentId}_${assignId}`;
+      const currentStatus = (sub.submissions[key] || { status: 'missing' }).status;
+      const nextStatus = (val !== '' && currentStatus === 'missing') ? 'submitted' : currentStatus;
+      sub.submissions[key] = { status: nextStatus, score: val };
+      saveData();
+    }
+
+    function copyMissingAssignments() {
+      const cls = getCurrentClass();
+      const sub = getCurrentSubject();
+      const lines = [];
+      cls.students.forEach(s => {
+        const missing = sub.assignments.filter(a => {
+          const st = (sub.submissions[`${s.id}_${a.id}`] || { status: 'missing' }).status;
+          return st === 'missing';
+        }).map(a => a.title);
+
+        if (missing.length > 0) {
+          lines.push(`- เลขที่ ${s.no} ${s.name} (รหัส ${s.studentCode}): ค้าง ${missing.join(', ')}`);
+        }
+      });
+
+      if (lines.length === 0) {
+        showToast('ไม่มีนักเรียนค้างส่งงานในวิชานี้');
+        return;
+      }
+      const msg = `แจ้งเตือนรายชื่อนักเรียนค้างส่งงาน\n${cls.name} · วิชา ${sub.name}\n${lines.join('\n')}\n\n*ผู้ปกครองสามารถตรวจเช็กรายละเอียดได้ผ่านรหัสประจำตัวนักเรียนและรหัสผ่าน`;
+      navigator.clipboard.writeText(msg);
+      showToast('คัดลอกรายชื่อคนค้างส่งงานลงคลิปบอร์ดแล้ว');
+    }
+
+    // ==================== CRUD & MODALS ====================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      const firstInput = el.querySelector('input, textarea, select');
+      if (firstInput) setTimeout(() => firstInput.focus(), 50);
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function addStudents() {
+      const cls = getCurrentClass();
+      const raw = document.getElementById('bulkStudentInput').value.trim();
+      if (!raw) return;
+      const lines = raw.split(/\r?\n/).filter(l => l.trim());
+      lines.forEach((line, idx) => {
+        const parts = line.split(',').map(p => p.trim());
+        let no, studentCode, password, name;
+        if (parts.length >= 4) {
+          no = Number(parts[0]) || (cls.students.length + idx + 1);
+          studentCode = parts[1];
+          password = parts[2];
+          name = parts.slice(3).join(' ');
+        } else if (parts.length === 3) {
+          no = Number(parts[0]) || (cls.students.length + idx + 1);
+          studentCode = parts[1];
+          password = parts[1];
+          name = parts[2];
+        } else if (parts.length === 2) {
+          no = cls.students.length + idx + 1;
+          studentCode = parts[0];
+          password = parts[0];
+          name = parts[1];
+        } else {
+          no = cls.students.length + idx + 1;
+          studentCode = String(67000 + no);
+          password = '1111';
+          name = parts[0];
+        }
+        cls.students.push({
+          id: 's_' + Date.now() + '_' + idx,
+          no,
+          studentCode,
+          password,
+          name
+        });
+      });
+      document.getElementById('bulkStudentInput').value = '';
+      closeModal('modalAddStudent');
+      saveData();
+      showToast(`เพิ่มรายชื่อนักเรียน ${lines.length} คนเข้า "${cls.name}" เรียบร้อย`);
+    }
+
+    function deleteStudent(studentId) {
+      if (!confirm('ยืนยันการลบนักเรียนคนนี้ออกจากห้องเรียน?')) return;
+      const cls = getCurrentClass();
+      cls.students = cls.students.filter(s => s.id !== studentId);
+      saveData();
+    }
+
+    function addAssignment() {
+      const sub = getCurrentSubject();
+      const title = document.getElementById('newAssignTitle').value.trim();
+      const maxScore = Number(document.getElementById('newAssignMaxScore').value) || 10;
+      const dueDate = document.getElementById('newAssignDueDate').value || getTodayStr();
+      const applyAllClasses = document.getElementById('newAssignAllClasses').checked;
+      if (!title) return;
+
+      if (applyAllClasses) {
+        appData.classes.forEach((c, idx) => {
+          let targetSub = c.subjects.find(s => s.name === sub.name) || c.subjects[0];
+          if (targetSub) {
+            targetSub.assignments.push({
+              id: 'a_' + Date.now() + '_' + idx,
+              title,
+              maxScore,
+              dueDate
+            });
+          }
+        });
+      } else {
+        sub.assignments.push({
+          id: 'a_' + Date.now(),
+          title,
+          maxScore,
+          dueDate
+        });
+      }
+
+      document.getElementById('newAssignTitle').value = '';
+      document.getElementById('newAssignAllClasses').checked = false;
+      closeModal('modalAddAssignment');
+      saveData();
+      showToast(applyAllClasses ? `เพิ่มภาระงานให้ครบทั้ง ${appData.classes.length} ห้องแล้ว` : `เพิ่มภาระงานในวิชา "${sub.name}" เรียบร้อย`);
+    }
+
+    function deleteAssignment(assignId) {
+      if (!confirm('ต้องการลบชิ้นงานนี้ใช่หรือไม่?')) return;
+      const sub = getCurrentSubject();
+      sub.assignments = sub.assignments.filter(a => a.id !== assignId);
+      saveData();
+    }
+
+    function exportCSV() {
+      const cls = getCurrentClass();
+      const sub = getCurrentSubject();
+      const headers = ['ห้องเรียน', 'วิชา', 'เลขที่', 'รหัสนักเรียน', 'รหัสผ่าน', 'ชื่อ-นามสกุล', ...sub.assignments.map(a => `${a.title} (สถานะ)`), ...sub.assignments.map(a => `${a.title} (คะแนน)`), 'คะแนนรวม'];
+      const rows = cls.students.map(s => {
+        let sum = 0;
+        const statuses = sub.assignments.map(a => {
+          const item = sub.submissions[`${s.id}_${a.id}`] || { status: 'missing' };
+          return STATUS_CONFIG[item.status].label;
+        });
+        const scores = sub.assignments.map(a => {
+          const item = sub.submissions[`${s.id}_${a.id}`] || { score: '' };
+          if (item.score !== '' && !isNaN(Number(item.score))) sum += Number(item.score);
+          return item.score;
+        });
+        return [`"${cls.name}"`, `"${sub.name}"`, s.no, s.studentCode, s.password || '1111', `"${s.name}"`, ...statuses, ...scores, sum];
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${cls.name}_${sub.name}_รายงานการส่งงาน.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('ดาวน์โหลดไฟล์รายงาน CSV วิชานี้สำเร็จ');
+    }
+
+    function exportAllClassesCSV() {
+      const headers = ['ห้องเรียน', 'วิชา', 'เลขที่', 'รหัสนักเรียน', 'รหัสผ่าน', 'ชื่อ-นามสกุล', 'จำนวนงานทั้งหมด', 'ส่งแล้ว', 'ค้างส่ง', 'คะแนนรวม'];
+      const rows = [];
+      appData.classes.forEach(cls => {
+        (cls.subjects || []).forEach(sub => {
+          cls.students.forEach(s => {
+            let done = 0;
+            let missing = 0;
+            let sum = 0;
+            sub.assignments.forEach(a => {
+              const item = sub.submissions[`${s.id}_${a.id}`] || { status: 'missing', score: '' };
+              if (item.status === 'submitted' || item.status === 'late' || item.status === 'excused') done++;
+              else missing++;
+              if (item.score !== '' && !isNaN(Number(item.score))) sum += Number(item.score);
+            });
+            rows.push([`"${cls.name}"`, `"${sub.name}"`, s.no, s.studentCode, s.password || '1111', `"${s.name}"`, sub.assignments.length, done, missing, sum]);
+          });
+        });
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `รายงานสรุปทุกห้องทุกวิชา_${getTodayStr()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('ดาวน์โหลดรายงานสรุปทุกห้องและทุกวิชาสำเร็จ');
+    }
+
+    function resetDemoData() {
+      if (!confirm('ต้องการรีเซ็ตข้อมูลทั้งหมดกลับเป็นค่าเริ่มต้นใช่หรือไม่?')) return;
+      const currentPin = appData.teacherPin;
+      const currentUrl = appData.sheetsWebAppUrl;
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      appData = getDefaultData();
+      appData.teacherPin = currentPin;
+      appData.sheetsWebAppUrl = currentUrl;
+      saveData();
+      showToast('รีเซ็ตข้อมูลเรียบร้อย');
+    }
+
+    // ==================== PARENT PORTAL LOGIC (SHOW ALL SUBJECTS IN SELECTED CLASS) ====================
+    function renderParentClassDropdown() {
+      const sel = document.getElementById('parentClassFilterSelect');
+      if (!sel || appData.classes.length === 0) return;
+      const prev = sel.value;
+      const exists = appData.classes.some(c => c.id === prev);
+      sel.innerHTML = appData.classes.map(c =>
+        `<option value="${c.id}" ${c.id === (exists ? prev : appData.classes[0].id) ? 'selected' : ''}>${escapeAttr(c.name)}</option>`
+      ).join('');
+    }
+
+    function renderSampleIdButtons() {
+      // Disabled to protect student credentials privacy on parent portal
+    }
+
+    function fillAndSearchSample(code, pass) {
+      document.getElementById('parentStudentIdInput').value = code;
+      document.getElementById('parentStudentPassInput').value = pass;
+      searchStudentForParent();
+    }
+
+    async function searchStudentForParent() {
+      const selectedClassId = document.getElementById('parentClassFilterSelect').value;
+      const code = document.getElementById('parentStudentIdInput').value.trim();
+      const pass = document.getElementById('parentStudentPassInput').value.trim();
+      const area = document.getElementById('parentResultArea');
+
+      if (!code || !pass) {
+        showToast('กรุณากรอกทั้งรหัสประจำตัวนักเรียนและรหัสผ่าน');
+        return;
+      }
+
+      if ((appData.sheetsWebAppUrl || '').trim()) {
+        try {
+          const res = await fetch(appData.sheetsWebAppUrl.trim());
+          const json = await res.json();
+          if (json && json.data && Array.isArray(json.data.classes) && json.data.classes.length > 0) {
+            appData.classes = normalizeDataStructure(json.data).classes;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch (e) {}
+          }
+        } catch (e) {}
+      }
+
+      const cls = appData.classes.find(c => c.id === selectedClassId);
+      if (!cls) {
+        area.innerHTML = '';
+        return;
+      }
+
+      const student = cls.students.find(s => String(s.studentCode) === code);
+      if (!student) {
+        area.innerHTML = `
+          <div class="bg-white border border-rose-200 rounded-2xl p-6 text-center text-rose-700 shadow-xs">
+            <div class="font-bold text-base">ไม่พบรหัสประจำตัวนักเรียน "${escapeAttr(code)}" ใน${escapeAttr(cls.name)}</div>
+            <div class="text-xs text-slate-500 mt-1">ระบบค้นหาเฉพาะห้องเรียนที่เลือก กรุณาตรวจสอบห้องเรียนและรหัสประจำตัวนักเรียน</div>
+          </div>
+        `;
+        return;
+      }
+
+      const expectedPass = String(student.password || '1111');
+      if (expectedPass !== pass) {
+        area.innerHTML = `
+          <div class="bg-white border border-amber-200 rounded-2xl p-6 text-center text-amber-800 shadow-xs">
+            <div class="font-bold text-base">รหัสผ่านไม่ถูกต้อง</div>
+            <div class="text-xs text-slate-500 mt-1">สามารถกดปุ่ม "🔑 เปลี่ยนรหัสผ่าน" หรือติดต่อคุณครูผู้ดูแลระบบหากลืมรหัสผ่าน</div>
+          </div>
+        `;
+        return;
+      }
+
+      const today = getTodayStr();
+      const missingList = [];
+      const completedList = [];
+      let earnedScore = 0;
+      let maxPossibleScore = 0;
+
+      (cls.subjects || []).forEach(sub => {
+        sub.assignments.forEach(a => {
+          maxPossibleScore += Number(a.maxScore) || 0;
+          const item = sub.submissions[`${student.id}_${a.id}`] || { status: 'missing', score: '' };
+          if (item.score !== '' && !isNaN(Number(item.score))) earnedScore += Number(item.score);
+
+          if (item.status === 'missing') {
+            const isOverdue = a.dueDate && a.dueDate < today;
+            missingList.push({ ...a, subjectName: sub.name, isOverdue });
+          } else {
+            completedList.push({ ...a, subjectName: sub.name, sub: item });
+          }
+        });
+      });
+
+      area.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="bg-indigo-700 text-white p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <span class="text-xs bg-white/15 px-3 py-1 rounded-full font-semibold">${escapeAttr(cls.name)} · ${(cls.subjects || []).length} รายวิชา</span>
+                <h3 class="text-xl sm:text-2xl font-bold mt-2">${escapeAttr(student.name)}</h3>
+                <p class="text-sm text-indigo-100 mt-0.5">รหัสประจำตัว: <strong class="font-mono">${escapeAttr(student.studentCode)}</strong> · เลขที่ ${escapeAttr(student.no)}</p>
+              </div>
+              <div class="bg-white/10 rounded-xl p-3.5 text-center min-w-[140px] border border-white/20">
+                <div class="text-xs text-indigo-100">คะแนนเก็บสะสมรวม</div>
+                <div class="text-2xl font-bold mt-0.5">${earnedScore} <span class="text-sm font-normal">/ ${maxPossibleScore}</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-6 space-y-6">
+            <div>
+              <h4 class="font-bold text-base text-slate-900 flex items-center gap-2 mb-3">
+                <span>รายการงานค้างส่งทุกวิชา (${missingList.length} ชิ้น)</span>
+              </h4>
+              ${missingList.length === 0
+                ? `<div class="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl p-4 text-sm font-semibold">
+                    ส่งงานครบทุกรายการแล้ว ไม่มีงานค้างส่ง
+                  </div>`
+                : `<div class="space-y-2.5">
+                    ${missingList.map(m => `
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-xl border ${m.isOverdue ? 'bg-rose-50/70 border-rose-200' : 'bg-amber-50/70 border-amber-200'}">
+                        <div>
+                          <span class="inline-block text-[11px] font-bold bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded mb-1">วิชา ${escapeAttr(m.subjectName)}</span>
+                          <div class="font-bold text-slate-900 text-sm">${escapeAttr(m.title)}</div>
+                          <div class="text-xs text-slate-600 mt-0.5">กำหนดส่ง: <strong>${escapeAttr(m.dueDate || 'ไม่ระบุ')}</strong> · คะแนนเต็ม ${escapeAttr(m.maxScore)} คะแนน</div>
+                        </div>
+                        <span class="self-start sm:self-center px-3 py-1 rounded-full text-xs font-semibold ${m.isOverdue ? 'bg-rose-600 text-white' : 'bg-amber-600 text-white'}">
+                          ${m.isOverdue ? 'เลยกำหนดส่งแล้ว' : 'รอส่งงาน'}
+                        </span>
+                      </div>
+                    `).join('')}
+                  </div>`
+              }
+            </div>
+
+            <div>
+              <h4 class="font-bold text-base text-slate-900 mb-3">งานที่ส่งเรียบร้อยแล้ว (${completedList.length} ชิ้น)</h4>
+              ${completedList.length === 0
+                ? `<p class="text-sm text-slate-400 bg-slate-50 p-4 rounded-xl text-center">ยังไม่มีรายการงานที่ส่งแล้ว</p>`
+                : `<div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                    ${completedList.map(c => {
+                      const cfg = STATUS_CONFIG[c.sub.status];
+                      return `
+                        <div class="flex items-center justify-between p-3.5 bg-white text-sm hover:bg-slate-50">
+                          <div>
+                            <span class="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded mr-1.5">วิชา ${escapeAttr(c.subjectName)}</span>
+                            <span class="font-semibold text-slate-900">${escapeAttr(c.title)}</span>
+                            <div class="text-xs text-slate-500 mt-0.5">คะแนนที่ได้: <strong class="text-indigo-700">${escapeAttr(c.sub.score !== '' ? c.sub.score : '-')}</strong> / ${escapeAttr(c.maxScore)}</div>
+                          </div>
+                          <span class="px-3 py-1 rounded-lg text-xs font-semibold border ${cfg.cls}">${cfg.label}</span>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>`
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      renderClassQuickTabs();
+      renderSubjectQuickTabs();
+      renderSummaryCards();
+      renderAssignmentTable();
+      renderParentClassDropdown();
+      renderSampleIdButtons();
+      renderSheetsStatus();
+    }
+
+    // Init
+    updatePortalView();
+  </script>
+</body>
+</html>
