@@ -70,6 +70,12 @@
 
   <!-- ==================== PARENT & STUDENT PORTAL ==================== -->
   <main id="parentPortal" class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div id="parentCustomBannerWrap" class="hidden overflow-hidden rounded-2xl border border-slate-200 shadow-xs bg-white">
+      <img id="parentCustomBannerImg" src="banner.png" alt="หน้าปกเว็บไซต์"
+        class="w-full max-h-64 object-cover"
+        onload="document.getElementById('parentCustomBannerWrap').classList.remove('hidden');"
+        onerror="document.getElementById('parentCustomBannerWrap').classList.add('hidden');">
+    </div>
     <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8 text-center space-y-5">
       <div class="w-14 h-14 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-2xl flex items-center justify-center mx-auto">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
