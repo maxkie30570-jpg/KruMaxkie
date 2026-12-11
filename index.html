@@ -299,6 +299,7 @@
             <div id="menuSystem" class="hidden absolute right-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-50 space-y-0.5 text-xs font-semibold text-slate-700">
               <button type="button" onclick="closeAllActionMenus(); openSheetsConfigModal();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-emerald-50 hover:text-emerald-700">☁️ เชื่อม Google Sheets</button>
               <button type="button" onclick="closeAllActionMenus(); openAnnouncementModal();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-amber-50 hover:text-amber-800">📣 ตั้งประกาศหน้าเว็บ</button>
+              <button type="button" onclick="closeAllActionMenus(); openParentViewSettingsModal();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 hover:text-indigo-700">👁️ เปิด-ปิดมุมมองผู้ปกครอง</button>
               <div class="border-t border-slate-100 my-1"></div>
               <button type="button" onclick="closeAllActionMenus(); backupDataJSON();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100">💾 สำรองข้อมูล (.json)</button>
               <button type="button" onclick="closeAllActionMenus(); document.getElementById('restoreJsonInput').click();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100">📂 กู้คืนข้อมูล (.json)</button>
@@ -1037,6 +1038,42 @@ function doPost(e) {
     </div>
   </div>
 
+  <!-- Teacher Toggle: Parent View Visibility (Missing vs Completed) -->
+  <div id="modalParentViewSettings" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">👁️ เปิด-ปิดการแสดงผลหน้าผู้ปกครอง</h3>
+          <p class="text-xs text-slate-500">เลือกได้ว่าจะให้ผู้ปกครองมองเห็นรายการงานค้างหรืองานที่ส่งแล้ว/คะแนนเก็บค่ะ</p>
+        </div>
+        <button type="button" onclick="closeModal('modalParentViewSettings')" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">×</button>
+      </div>
+
+      <div class="space-y-3 text-left text-xs sm:text-sm">
+        <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-rose-200 bg-rose-50/50 cursor-pointer">
+          <div>
+            <div class="font-bold text-slate-900">แสดง "รายการงานค้างส่ง"</div>
+            <div class="text-xs text-slate-500">เปิด-ปิดการแสดงงานค้างส่งและป้ายเตือนเลยกำหนดส่ง</div>
+          </div>
+          <input type="checkbox" id="toggleParentShowMissing" class="w-4 h-4 rounded text-indigo-600">
+        </label>
+
+        <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/50 cursor-pointer">
+          <div>
+            <div class="font-bold text-slate-900">แสดง "งานที่ส่งแล้วและคะแนนเก็บ"</div>
+            <div class="text-xs text-slate-500">เปิด-ปิดการแสดงรายการงานที่ส่งแล้วและคะแนนสะสมบนหน้าผู้ปกครอง</div>
+          </div>
+          <input type="checkbox" id="toggleParentShowCompleted" class="w-4 h-4 rounded text-indigo-600">
+        </label>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeModal('modalParentViewSettings')" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">ยกเลิก</button>
+        <button type="button" onclick="saveParentViewSettings()" class="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl">บันทึกการตั้งค่า</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Clean Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white font-medium text-sm px-4 py-3 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
 
@@ -1071,6 +1108,8 @@ function doPost(e) {
         autoSyncEnabled: true,
         announcement: '',
         announcementPopupEnabled: true,
+        parentShowMissing: true,
+        parentShowCompleted: true,
         sheetsWebAppUrl: 'https://script.google.com/macros/s/AKfycbxiq68LwMZD8mO6YD6wvawTmqexCNHIrQoI-CuCaAtPkpDnXcBiIGOMe711izBpx9Fy/exec',
         currentClassId: 'c1',
         currentSubjectId: 'sub_c1_1',
@@ -1168,6 +1207,8 @@ function doPost(e) {
       if (typeof data.autoSyncEnabled !== 'boolean') data.autoSyncEnabled = true;
       if (typeof data.announcement !== 'string') data.announcement = '';
       if (typeof data.announcementPopupEnabled !== 'boolean') data.announcementPopupEnabled = true;
+      if (typeof data.parentShowMissing !== 'boolean') data.parentShowMissing = true;
+      if (typeof data.parentShowCompleted !== 'boolean') data.parentShowCompleted = true;
       if (!data.sheetsWebAppUrl || !String(data.sheetsWebAppUrl).trim()) data.sheetsWebAppUrl = 'https://script.google.com/macros/s/AKfycbxiq68LwMZD8mO6YD6wvawTmqexCNHIrQoI-CuCaAtPkpDnXcBiIGOMe711izBpx9Fy/exec';
       return data;
     }
@@ -1996,6 +2037,8 @@ function doPost(e) {
         appTheme: appData.appTheme || 'default',
         announcement: appData.announcement || '',
         announcementPopupEnabled: appData.announcementPopupEnabled !== false,
+        parentShowMissing: appData.parentShowMissing !== false,
+        parentShowCompleted: appData.parentShowCompleted !== false,
         currentClassId: appData.currentClassId,
         currentSubjectId: appData.currentSubjectId,
         classes: appData.classes
@@ -2032,6 +2075,8 @@ function doPost(e) {
           if (json.data.appTheme) appData.appTheme = String(json.data.appTheme);
           if (typeof json.data.announcement === 'string') appData.announcement = json.data.announcement;
           if (typeof json.data.announcementPopupEnabled === 'boolean') appData.announcementPopupEnabled = json.data.announcementPopupEnabled;
+          if (typeof json.data.parentShowMissing === 'boolean') appData.parentShowMissing = json.data.parentShowMissing;
+          if (typeof json.data.parentShowCompleted === 'boolean') appData.parentShowCompleted = json.data.parentShowCompleted;
           appData.classes = normalizeDataStructure(json.data).classes;
           if (json.data.currentClassId) appData.currentClassId = json.data.currentClassId;
           if (json.data.currentSubjectId) appData.currentSubjectId = json.data.currentSubjectId;
@@ -2124,6 +2169,8 @@ function doPost(e) {
           if (json.data.appTheme) appData.appTheme = String(json.data.appTheme);
           if (typeof json.data.announcement === 'string') appData.announcement = json.data.announcement;
           if (typeof json.data.announcementPopupEnabled === 'boolean') appData.announcementPopupEnabled = json.data.announcementPopupEnabled;
+          if (typeof json.data.parentShowMissing === 'boolean') appData.parentShowMissing = json.data.parentShowMissing;
+          if (typeof json.data.parentShowCompleted === 'boolean') appData.parentShowCompleted = json.data.parentShowCompleted;
           appData.classes = normalizeDataStructure(json.data).classes;
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch (e) {}
           applyAppTheme();
@@ -3281,6 +3328,7 @@ function doPost(e) {
                 `).join('')}
               </div>
             </div>
+            ${appData.parentShowMissing !== false ? `
             <div>
               <h4 class="font-bold text-base text-slate-900 flex items-center gap-2 mb-3">
                 <span>รายการงานค้างส่งทุกวิชา (${missingList.length} ชิ้น)</span>
@@ -3304,8 +3352,9 @@ function doPost(e) {
                     `).join('')}
                   </div>`
               }
-            </div>
+            </div>` : `<div class="bg-slate-50 border border-slate-200 text-slate-500 rounded-xl p-4 text-xs text-center">คุณครูปิดการแสดงรายการงานค้างส่งชั่วคราวค่ะ</div>`}
 
+            ${appData.parentShowCompleted !== false ? `
             <div>
               <h4 class="font-bold text-base text-slate-900 mb-3">งานที่ส่งเรียบร้อยแล้ว (${completedList.length} ชิ้น)</h4>
               ${completedList.length === 0
@@ -3326,10 +3375,31 @@ function doPost(e) {
                     }).join('')}
                   </div>`
               }
-            </div>
+            </div>` : `<div class="bg-slate-50 border border-slate-200 text-slate-500 rounded-xl p-4 text-xs text-center">คุณครูปิดการแสดงรายการงานที่ส่งแล้วชั่วคราวค่ะ</div>`}
           </div>
         </div>
       `;
+    }
+
+    function openParentViewSettingsModal() {
+      const mChk = document.getElementById('toggleParentShowMissing');
+      const cChk = document.getElementById('toggleParentShowCompleted');
+      if (mChk) mChk.checked = appData.parentShowMissing !== false;
+      if (cChk) cChk.checked = appData.parentShowCompleted !== false;
+      openModal('modalParentViewSettings');
+    }
+
+    function saveParentViewSettings() {
+      const mChk = document.getElementById('toggleParentShowMissing');
+      const cChk = document.getElementById('toggleParentShowCompleted');
+      appData.parentShowMissing = mChk ? Boolean(mChk.checked) : true;
+      appData.parentShowCompleted = cChk ? Boolean(cChk.checked) : true;
+      closeModal('modalParentViewSettings');
+      saveData();
+      if (typeof recordActivity === 'function') {
+        recordActivity(`ตั้งค่าการมองเห็นหน้าผู้ปกครอง: งานค้าง=${appData.parentShowMissing ? 'เปิด' : 'ปิด'}, งานที่ส่งแล้ว=${appData.parentShowCompleted ? 'เปิด' : 'ปิด'}`);
+      }
+      showToast('บันทึกการตั้งค่าการแสดงผลหน้าผู้ปกครองเรียบร้อยแล้วค่ะ');
     }
 
     // ==================== NEW FEATURES: THEME, ANNOUNCEMENT, MASTER GRADEBOOK & PARENT SLIP ====================
@@ -3670,7 +3740,7 @@ function doPost(e) {
         ['modalAddSubject', 'modalParentChangePassword', 'modalQrCards', 'modalAllClassesOverview',
          'modalDuplicateAssignments', 'modalSheetsConfig', 'modalBulkCheck', 'modalScanWork',
          'modalTeacherLogin', 'modalChangePin', 'modalAddClass', 'modalAddStudent',
-         'modalAddAssignment', 'modalAddSubItem', 'modalQuickSingleMissing', 'modalAnnouncement', 'modalPopupAnnouncement', 'modalMasterGradebook', 'modalAnalyticsChart',
+         'modalAddAssignment', 'modalAddSubItem', 'modalQuickSingleMissing', 'modalAnnouncement', 'modalParentViewSettings', 'modalPopupAnnouncement', 'modalMasterGradebook', 'modalAnalyticsChart',
          'modalActivityLog'].forEach(id => {
           const el = document.getElementById(id);
           if (el && !el.classList.contains('hidden')) closeModal(id);
