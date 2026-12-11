@@ -97,12 +97,18 @@
         onerror="document.getElementById('parentCustomBannerWrap').classList.add('hidden');">
     </div>
     <!-- Weekly Classroom Announcement Banner (Visible when teacher sets an announcement) -->
-    <div id="parentAnnouncementBox" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:px-6 shadow-2xs flex items-start gap-3">
-      <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0">📢</div>
-      <div class="flex-1 text-left">
-        <div class="text-xs font-bold text-amber-800 uppercase tracking-wide">ประกาศข่าวสารจากคุณครูประจำชั้น</div>
-        <p id="parentAnnouncementText" class="text-sm font-medium text-slate-800 mt-0.5 whitespace-pre-line"></p>
+    <div id="parentAnnouncementBox" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:px-6 shadow-2xs flex items-start justify-between gap-3">
+      <div class="flex items-start gap-3 flex-1">
+        <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0">📢</div>
+        <div class="flex-1 text-left">
+          <div class="text-xs font-bold text-amber-800 uppercase tracking-wide">ประกาศข่าวสารจากคุณครูประจำชั้น</div>
+          <p id="parentAnnouncementText" class="text-sm font-medium text-slate-800 mt-0.5 whitespace-pre-line"></p>
+        </div>
       </div>
+      <button type="button" onclick="openPopupAnnouncementModal(true)"
+        class="shrink-0 px-3 py-1.5 bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-xl text-xs font-bold transition">
+        เปิดป๊อปอัป
+      </button>
     </div>
     <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8 text-center space-y-5">
       <div class="w-14 h-14 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-2xl flex items-center justify-center mx-auto">
@@ -167,7 +173,7 @@
   <main id="teacherPortal" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5 hidden">
 
     <!-- SECTION 1: Class Switcher & Subject Tabs -->
-    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-visible relative z-20">
       <!-- Row 1: Class Tabs + Overview + Add Class -->
       <div class="bg-slate-50/80 px-4 sm:px-6 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-1.5" id="classQuickTabs"></div>
@@ -212,28 +218,22 @@
         </div>
       </div>
 
-      <!-- Row 2: Active Class Name Editor & Primary Action Buttons -->
-      <div class="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <!-- Row 2: Active Class Name Editor, Primary Actions & Grouped Tool Menus -->
+      <div class="px-4 sm:px-6 py-4 border-b border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs font-bold text-slate-500">ห้องปัจจุบัน:</span>
           <div class="inline-flex items-center bg-slate-50 border border-slate-300 rounded-xl p-1">
             <input type="text" id="inlineClassNameInput" onkeydown="if(event.key==='Enter') saveInlineClassName()"
               placeholder="ชื่อห้องเรียน..."
-              class="bg-transparent px-2.5 py-1 text-sm font-bold text-slate-900 w-36 sm:w-40 focus:outline-none">
+              class="bg-transparent px-2.5 py-1 text-sm font-bold text-slate-900 w-32 sm:w-36 focus:outline-none">
             <button type="button" onclick="saveInlineClassName()"
               class="px-2.5 py-1 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition">
-              บันทึกชื่อห้อง
+              บันทึก
             </button>
           </div>
-
-          <button type="button" onclick="openDuplicateClassModal()"
-            class="px-3 py-2 text-xs font-semibold bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl transition"
-            title="คัดลอกรายการภาระงานจากวิชานี้ไปห้องอื่น">
-            📋 คัดลอกงานไปห้องอื่น
-          </button>
           <button type="button" onclick="deleteCurrentClass()"
-            class="px-3 py-2 text-xs font-semibold text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition">
-            ลบห้องนี้
+            class="px-2.5 py-2 text-xs font-semibold text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition">
+            ลบห้อง
           </button>
         </div>
 
@@ -242,84 +242,64 @@
             class="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs transition flex items-center gap-1.5">
             <span>📷</span> สแกนเช็กงาน
           </button>
-          <button type="button" onclick="openQrCardsModal()"
-            class="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white rounded-xl shadow-xs transition flex items-center gap-1.5">
-            <span>🪪</span> สร้างบัตร QR / บาร์โค้ด
-          </button>
           <button type="button" onclick="openModal('modalAddAssignment')"
             class="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-xs transition">
-            + สั่งงานใหม่
+            + สั่งงาน / เพิ่มหัวข้อย่อย
           </button>
           <button type="button" onclick="openModal('modalAddStudent')"
             class="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-xl transition">
             + เพิ่มนักเรียน
           </button>
-        </div>
-      </div>
 
-      <!-- Row 3: Always-Visible Utility Toolbar -->
-      <div class="px-4 sm:px-6 py-3 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" onclick="openBulkCheckModal()"
-            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-indigo-50 text-indigo-700 border border-slate-200 hover:border-indigo-200 rounded-xl transition">
-            ✅ เช็กส่งงานทั้งห้อง
-          </button>
-          <button type="button" onclick="copyMissingAssignments()"
-            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-amber-50 text-amber-800 border border-slate-200 hover:border-amber-200 rounded-xl transition">
-            📢 คัดลอกรายชื่อคนค้างส่ง
-          </button>
-          <button type="button" onclick="copyAllStudentPasswords()"
-            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl transition">
-            🔑 คัดลอกรหัสผ่านทั้งห้อง
-          </button>
-          <button type="button" onclick="randomizeAllStudentPasswords()"
-            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-purple-50 text-purple-700 border border-slate-200 hover:border-purple-200 rounded-xl transition">
-            🎲 สุ่มรหัสผ่านใหม่ทั้งห้อง
-          </button>
-          <button type="button" onclick="openMasterGradebookModal()"
-            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-sky-50 text-sky-700 border border-slate-200 hover:border-sky-200 rounded-xl transition">
-            📑 ตารางรวมคะแนนทุกวิชา
-          </button>
-          <button type="button" onclick="openAnnouncementModal()"
-            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-amber-50 text-amber-800 border border-slate-200 hover:border-amber-200 rounded-xl transition">
-            📣 ตั้งประกาศหน้าเว็บ
-          </button>
-          <button type="button" onclick="openAnalyticsChartModal()"
-            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-indigo-50 text-indigo-700 border border-slate-200 hover:border-indigo-200 rounded-xl transition">
-            📈 กราฟวิเคราะห์ผล
-          </button>
-          <button type="button" onclick="copyAtRiskStudentsAlert()"
-            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-rose-50 text-rose-700 border border-slate-200 hover:border-rose-200 rounded-xl transition">
-            🚨 แจ้งเตือนกลุ่มเสี่ยง
-          </button>
-          <button type="button" onclick="openActivityLogModal()"
-            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 hover:border-slate-300 rounded-xl transition">
-            📜 ประวัติการแก้ไข
-          </button>
-        </div>
+          <!-- Grouped Menu 1: เช็ก & จัดการ -->
+          <div class="relative">
+            <button type="button" onclick="toggleActionGroupMenu('menuManage')"
+              class="px-3 py-2 text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl transition flex items-center gap-1">
+              <span>🛠️ จัดการ</span> <span>▾</span>
+            </button>
+            <div id="menuManage" class="hidden absolute right-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-50 space-y-0.5 text-xs font-semibold text-slate-700">
+              <button type="button" onclick="closeAllActionMenus(); openBulkCheckModal();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 hover:text-indigo-700">✅ เช็กส่งงานทั้งห้อง</button>
+              <button type="button" onclick="closeAllActionMenus(); copyMissingAssignments();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-amber-50 hover:text-amber-800">📢 คัดลอกรายชื่อคนค้างส่ง</button>
+              <button type="button" onclick="closeAllActionMenus(); copyAtRiskStudentsAlert();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-rose-50 hover:text-rose-700">🚨 แจ้งเตือนกลุ่มเสี่ยง (≥2 ชิ้น)</button>
+              <button type="button" onclick="closeAllActionMenus(); openDuplicateClassModal();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100">📋 คัดลอกงานไปห้องอื่น</button>
+              <button type="button" onclick="closeAllActionMenus(); openQrCardsModal();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700">🪪 สร้างบัตร QR / บาร์โค้ด</button>
+              <div class="border-t border-slate-100 my-1"></div>
+              <button type="button" onclick="closeAllActionMenus(); copyAllStudentPasswords();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100">🔑 คัดลอกรหัสผ่านทั้งห้อง</button>
+              <button type="button" onclick="closeAllActionMenus(); randomizeAllStudentPasswords();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-purple-50 hover:text-purple-700">🎲 สุ่มรหัสผ่านใหม่ทั้งห้อง</button>
+            </div>
+          </div>
 
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" onclick="openSheetsConfigModal()"
-            class="px-3 py-1.5 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl transition">
-            ☁️ เชื่อม Google Sheets
-          </button>
-          <button type="button" onclick="backupDataJSON()"
-            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl transition">
-            💾 สำรองข้อมูล
-          </button>
-          <button type="button" onclick="document.getElementById('restoreJsonInput').click()"
-            class="px-3 py-1.5 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-xl transition">
-            📂 กู้คืนข้อมูล
-          </button>
+          <!-- Grouped Menu 2: รายงาน & วิเคราะห์ -->
+          <div class="relative">
+            <button type="button" onclick="toggleActionGroupMenu('menuReports')"
+              class="px-3 py-2 text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-xl transition flex items-center gap-1">
+              <span>📊 รายงาน</span> <span>▾</span>
+            </button>
+            <div id="menuReports" class="hidden absolute right-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-50 space-y-0.5 text-xs font-semibold text-slate-700">
+              <button type="button" onclick="closeAllActionMenus(); openMasterGradebookModal();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-sky-50 hover:text-sky-700">📑 ตารางรวมคะแนนทุกวิชา</button>
+              <button type="button" onclick="closeAllActionMenus(); openAnalyticsChartModal();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 hover:text-indigo-700">📈 กราฟวิเคราะห์ผล</button>
+              <button type="button" onclick="closeAllActionMenus(); openActivityLogModal();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100">📜 ประวัติการแก้ไข</button>
+              <div class="border-t border-slate-100 my-1"></div>
+              <button type="button" onclick="closeAllActionMenus(); exportCSV();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-emerald-50 hover:text-emerald-700">📥 ส่งออก CSV วิชานี้</button>
+              <button type="button" onclick="closeAllActionMenus(); exportAllClassesCSV();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 hover:text-indigo-700">📊 ส่งออก CSV ทุกห้อง/ทุกวิชา</button>
+            </div>
+          </div>
+
+          <!-- Grouped Menu 3: ระบบ & ประกาศ -->
+          <div class="relative">
+            <button type="button" onclick="toggleActionGroupMenu('menuSystem')"
+              class="px-3 py-2 text-xs sm:text-sm font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl transition flex items-center gap-1">
+              <span>☁️ ระบบ</span> <span>▾</span>
+            </button>
+            <div id="menuSystem" class="hidden absolute right-0 mt-1.5 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-50 space-y-0.5 text-xs font-semibold text-slate-700">
+              <button type="button" onclick="closeAllActionMenus(); openSheetsConfigModal();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-emerald-50 hover:text-emerald-700">☁️ เชื่อม Google Sheets</button>
+              <button type="button" onclick="closeAllActionMenus(); openAnnouncementModal();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-amber-50 hover:text-amber-800">📣 ตั้งประกาศหน้าเว็บ</button>
+              <div class="border-t border-slate-100 my-1"></div>
+              <button type="button" onclick="closeAllActionMenus(); backupDataJSON();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100">💾 สำรองข้อมูล (.json)</button>
+              <button type="button" onclick="closeAllActionMenus(); document.getElementById('restoreJsonInput').click();" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100">📂 กู้คืนข้อมูล (.json)</button>
+            </div>
+          </div>
           <input type="file" id="restoreJsonInput" accept=".json" onchange="restoreDataJSON(event)" class="hidden">
-          <button type="button" onclick="exportCSV()"
-            class="px-3.5 py-1.5 text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white rounded-xl transition">
-            📥 ส่งออก CSV วิชานี้
-          </button>
-          <button type="button" onclick="exportAllClassesCSV()"
-            class="px-3.5 py-1.5 text-xs font-semibold bg-indigo-700 hover:bg-indigo-800 text-white rounded-xl transition">
-            📊 ส่งออก CSV ทุกห้อง/ทุกวิชา
-          </button>
         </div>
       </div>
 
@@ -796,19 +776,25 @@ function doPost(e) {
     </div>
   </div>
 
-  <!-- Add Assignment Modal -->
-  <div id="modalAddAssignment" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-200">
-      <h3 class="text-lg font-bold text-slate-900">เพิ่มภาระงาน / ชิ้นงานใหม่</h3>
+  <!-- Add Assignment Modal (Main Topic + Optional Sub-items) -->
+  <div id="modalAddAssignment" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-slate-200 my-auto">
+      <h3 class="text-lg font-bold text-slate-900">เพิ่มหัวข้องานใหญ่ / หัวข้องานย่อย</h3>
       <div class="space-y-3">
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่องาน / ใบงาน</label>
-          <input type="text" id="newAssignTitle" placeholder="เช่น ใบงานที่ 4 เรื่อง การอ่านจับใจความ"
-            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:border-indigo-600 focus:bg-white focus:outline-none">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">หัวข้องานใหญ่ (เช่น แบบฝึกหัดภาษาไทย เล่ม 1)</label>
+          <input type="text" id="newAssignTitle" placeholder="เช่น แบบฝึกหัดภาษาไทย เล่ม 1"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold focus:border-indigo-600 focus:bg-white focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">หัวข้องานย่อย / หน้าย่อย (ไม่บังคับ — 1 รายการต่อ 1 บรรทัด หรือคั่นด้วยจุลภาค)</label>
+          <textarea id="newAssignSubItems" rows="3"
+            placeholder="เช่น หน้า 1-2, หน้า 3-4&#10;(เว้นว่างไว้ได้หากงานนี้ไม่มีหัวข้อย่อย)"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm focus:border-indigo-600 focus:bg-white focus:outline-none"></textarea>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">คะแนนเต็ม</label>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">คะแนนเต็ม (ต่องาน/ต่อหัวข้อย่อย)</label>
             <input type="number" id="newAssignMaxScore" value="10" min="1"
               class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:border-indigo-600 focus:bg-white focus:outline-none">
           </div>
@@ -830,6 +816,25 @@ function doPost(e) {
     </div>
   </div>
 
+  <!-- Add Sub-Item to Existing Main Assignment Modal -->
+  <div id="modalAddSubItem" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-200">
+      <h3 class="text-lg font-bold text-slate-900">เพิ่มหัวข้องานย่อย</h3>
+      <p class="text-xs text-slate-500" id="addSubItemParentLabel">เพิ่มหัวข้อย่อยใต้หัวข้องานใหญ่</p>
+      <input type="hidden" id="targetParentAssignId">
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อหัวข้องานย่อย / หน้าย่อย</label>
+        <input type="text" id="newSubItemTitleInput" onkeydown="if(event.key==='Enter') confirmAddSubItem()"
+          placeholder="เช่น หน้า 5-6 หรือ แบบฝึกหัดข้อ 1-5"
+          class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-semibold focus:border-indigo-600 focus:bg-white focus:outline-none">
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('modalAddSubItem')" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">ยกเลิก</button>
+        <button type="button" onclick="confirmAddSubItem()" class="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl">เพิ่มหัวข้อย่อย</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Weekly Announcement Modal -->
   <div id="modalAnnouncement" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl border border-slate-200">
@@ -843,6 +848,10 @@ function doPost(e) {
       <textarea id="announcementTextInput" rows="4"
         placeholder="เช่น สัปดาห์นี้ขอความร่วมมือผู้ปกครองติดตามการส่งใบงานที่ 1 และ 2 ภายในวันศุกร์นี้ครับ"
         class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3.5 text-sm focus:border-indigo-600 focus:bg-white focus:outline-none"></textarea>
+      <label class="flex items-center gap-2 text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl cursor-pointer">
+        <input type="checkbox" id="announcementPopupToggle" checked class="rounded text-amber-600">
+        <span>✨ ให้หน้าต่างแจ้งเตือนเด้งขึ้นมาทันทีเมื่อผู้ปกครองเปิดหน้าเว็บ</span>
+      </label>
       <div class="flex justify-between items-center gap-2">
         <button type="button" onclick="clearAnnouncementText()" class="px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl">ล้างประกาศ</button>
         <div class="flex gap-2">
@@ -933,6 +942,26 @@ function doPost(e) {
     </div>
   </div>
 
+  <!-- Auto Popup Announcement Modal for Parents -->
+  <div id="modalPopupAnnouncement" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-amber-200 text-center">
+      <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-3xl mx-auto shadow-2xs">
+        📣
+      </div>
+      <div class="space-y-1">
+        <div class="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 inline-block px-3 py-0.5 rounded-full">
+          ประกาศสำคัญจากคุณครูประจำชั้น
+        </div>
+        <h3 class="text-lg font-bold text-slate-900 pt-1">แจ้งเตือนข่าวสารหน้าเว็บไซต์</h3>
+      </div>
+      <div id="popupAnnouncementBody" class="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 text-sm font-medium text-slate-800 whitespace-pre-line text-left leading-relaxed max-h-60 overflow-y-auto"></div>
+      <button type="button" onclick="closeModal('modalPopupAnnouncement')"
+        class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-xs transition text-sm">
+        รับทราบและเข้าใช้งานระบบ
+      </button>
+    </div>
+  </div>
+
   <!-- Clean Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white font-medium text-sm px-4 py-3 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
 
@@ -966,6 +995,7 @@ function doPost(e) {
         appTheme: 'default',
         autoSyncEnabled: true,
         announcement: '',
+        announcementPopupEnabled: true,
         sheetsWebAppUrl: 'https://script.google.com/macros/s/AKfycbxiq68LwMZD8mO6YD6wvawTmqexCNHIrQoI-CuCaAtPkpDnXcBiIGOMe711izBpx9Fy/exec',
         currentClassId: 'c1',
         currentSubjectId: 'sub_c1_1',
@@ -1062,6 +1092,7 @@ function doPost(e) {
       if (!data.appTheme) data.appTheme = 'default';
       if (typeof data.autoSyncEnabled !== 'boolean') data.autoSyncEnabled = true;
       if (typeof data.announcement !== 'string') data.announcement = '';
+      if (typeof data.announcementPopupEnabled !== 'boolean') data.announcementPopupEnabled = true;
       if (!data.sheetsWebAppUrl || !String(data.sheetsWebAppUrl).trim()) data.sheetsWebAppUrl = 'https://script.google.com/macros/s/AKfycbxiq68LwMZD8mO6YD6wvawTmqexCNHIrQoI-CuCaAtPkpDnXcBiIGOMe711izBpx9Fy/exec';
       return data;
     }
@@ -1138,6 +1169,106 @@ function doPost(e) {
         osc.start();
         setTimeout(() => { osc.stop(); ctx.close(); }, success ? 120 : 250);
       } catch (e) {}
+    }
+
+    function toggleActionGroupMenu(menuId) {
+      const target = document.getElementById(menuId);
+      const isOpen = target && !target.classList.contains('hidden');
+      closeAllActionMenus();
+      if (target && !isOpen) {
+        target.classList.remove('hidden');
+      }
+    }
+
+    function closeAllActionMenus() {
+      ['menuManage', 'menuReports', 'menuSystem'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('[onclick*="toggleActionGroupMenu"]') && !e.target.closest('#menuManage, #menuReports, #menuSystem')) {
+        closeAllActionMenus();
+      }
+    });
+
+    function parseSubItemTitles(rawText) {
+      if (!rawText || !String(rawText).trim()) return [];
+      return String(rawText)
+        .split(new RegExp('[\r\n,]+'))
+        .map(s => s.trim())
+        .filter(Boolean);
+    }
+
+    function openAddSubItemModal(assignId) {
+      const sub = getCurrentSubject();
+      const parent = sub.assignments.find(a => a.id === assignId);
+      if (!parent) return;
+      document.getElementById('targetParentAssignId').value = assignId;
+      document.getElementById('newSubItemTitleInput').value = '';
+      document.getElementById('addSubItemParentLabel').textContent = `เพิ่มหัวข้อย่อยภายใต้ "${parent.title}"`;
+      openModal('modalAddSubItem');
+    }
+
+    function confirmAddSubItem() {
+      const assignId = document.getElementById('targetParentAssignId').value;
+      const title = document.getElementById('newSubItemTitleInput').value.trim();
+      if (!title) return;
+      const sub = getCurrentSubject();
+      const parent = sub.assignments.find(a => a.id === assignId);
+      if (!parent) return;
+      if (!Array.isArray(parent.subItems)) parent.subItems = [];
+      parent.subItems.push({
+        id: 'subitem_' + Date.now(),
+        title,
+        maxScore: parent.maxScore || 10,
+        dueDate: parent.dueDate || getTodayStr()
+      });
+      closeModal('modalAddSubItem');
+      saveData();
+      showToast(`เพิ่มหัวข้อย่อย "${title}" แล้ว`);
+    }
+
+    function deleteSubItem(assignId, subItemId) {
+      if (!confirm('ยืนยันการลบหัวข้อย่อยนี้?')) return;
+      const sub = getCurrentSubject();
+      const parent = sub.assignments.find(a => a.id === assignId);
+      if (!parent || !Array.isArray(parent.subItems)) return;
+      parent.subItems = parent.subItems.filter(si => si.id !== subItemId);
+      saveData();
+      showToast('ลบหัวข้อย่อยแล้ว');
+    }
+
+    function getStudentAssignmentMissingItems(sub, studentId, assign) {
+      if (Array.isArray(assign.subItems) && assign.subItems.length > 0) {
+        return assign.subItems.filter(si => {
+          const st = (sub.submissions[`${studentId}_${assign.id}__${si.id}`] || { status: 'missing' }).status;
+          return st === 'missing';
+        });
+      }
+      const st = (sub.submissions[`${studentId}_${assign.id}`] || { status: 'missing' }).status;
+      return st === 'missing' ? [assign] : [];
+    }
+
+    function getStudentAssignmentScore(sub, studentId, assign) {
+      if (Array.isArray(assign.subItems) && assign.subItems.length > 0) {
+        let sum = 0;
+        let hasAny = false;
+        assign.subItems.forEach(si => {
+          const item = sub.submissions[`${studentId}_${assign.id}__${si.id}`];
+          if (item && item.score !== '' && !isNaN(Number(item.score))) {
+            sum += Number(item.score);
+            hasAny = true;
+          }
+        });
+        return hasAny ? sum : 0;
+      }
+      const item = sub.submissions[`${studentId}_${assign.id}`];
+      if (item && item.score !== '' && !isNaN(Number(item.score))) {
+        return Number(item.score);
+      }
+      return 0;
     }
 
     // ==================== SUBJECT MANAGEMENT WITHIN A CLASS ====================
@@ -1569,6 +1700,7 @@ function doPost(e) {
         teacherPin: appData.teacherPin || DEFAULT_PIN,
         appTheme: appData.appTheme || 'default',
         announcement: appData.announcement || '',
+        announcementPopupEnabled: appData.announcementPopupEnabled !== false,
         currentClassId: appData.currentClassId,
         currentSubjectId: appData.currentSubjectId,
         classes: appData.classes
@@ -1604,6 +1736,7 @@ function doPost(e) {
           if (json.data.teacherPin) appData.teacherPin = String(json.data.teacherPin);
           if (json.data.appTheme) appData.appTheme = String(json.data.appTheme);
           if (typeof json.data.announcement === 'string') appData.announcement = json.data.announcement;
+          if (typeof json.data.announcementPopupEnabled === 'boolean') appData.announcementPopupEnabled = json.data.announcementPopupEnabled;
           appData.classes = normalizeDataStructure(json.data).classes;
           if (json.data.currentClassId) appData.currentClassId = json.data.currentClassId;
           if (json.data.currentSubjectId) appData.currentSubjectId = json.data.currentSubjectId;
@@ -1695,6 +1828,7 @@ function doPost(e) {
           if (json.data.teacherPin) appData.teacherPin = String(json.data.teacherPin);
           if (json.data.appTheme) appData.appTheme = String(json.data.appTheme);
           if (typeof json.data.announcement === 'string') appData.announcement = json.data.announcement;
+          if (typeof json.data.announcementPopupEnabled === 'boolean') appData.announcementPopupEnabled = json.data.announcementPopupEnabled;
           appData.classes = normalizeDataStructure(json.data).classes;
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch (e) {}
           applyAppTheme();
@@ -2126,10 +2260,19 @@ function doPost(e) {
         bar.innerHTML = `<div class="col-span-full text-xs text-slate-400 py-2">ยังไม่มีรายการภาระงานในวิชา "${escapeAttr(sub.name)}" กดปุ่ม "+ สั่งงานใหม่" เพื่อเริ่มต้น</div>`;
       } else {
         bar.innerHTML = sub.assignments.map(a => {
+          const hasSub = Array.isArray(a.subItems) && a.subItems.length > 0;
           let doneForAssign = 0;
           cls.students.forEach(s => {
-            const st = (sub.submissions[`${s.id}_${a.id}`] || { status: 'missing' }).status;
-            if (st === 'submitted' || st === 'late' || st === 'excused') doneForAssign++;
+            if (hasSub) {
+              const allDone = a.subItems.every(si => {
+                const st = (sub.submissions[`${s.id}_${a.id}__${si.id}`] || { status: 'missing' }).status;
+                return st === 'submitted' || st === 'late' || st === 'excused';
+              });
+              if (allDone) doneForAssign++;
+            } else {
+              const st = (sub.submissions[`${s.id}_${a.id}`] || { status: 'missing' }).status;
+              if (st === 'submitted' || st === 'late' || st === 'excused') doneForAssign++;
+            }
           });
           const assignPct = cls.students.length > 0 ? Math.round((doneForAssign / cls.students.length) * 100) : 0;
           const isOverdue = a.dueDate && a.dueDate < today;
@@ -2139,9 +2282,20 @@ function doPost(e) {
               <div class="flex items-center gap-1.5">
                 <input type="text" value="${escapeAttr(a.title)}" onchange="updateAssignmentField('${a.id}', 'title', this.value)"
                   class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 font-bold text-slate-800 focus:border-indigo-600 focus:bg-white focus:outline-none"
-                  title="แก้ไขชื่องาน">
-                <button type="button" onclick="deleteAssignment('${a.id}')" class="text-slate-400 hover:text-rose-600 font-bold px-1.5 text-sm" title="ลบชิ้นงานนี้">×</button>
+                  title="แก้ไขหัวข้องานใหญ่">
+                <button type="button" onclick="openAddSubItemModal('${a.id}')" class="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg font-semibold text-[11px]" title="เพิ่มหัวข้องานย่อย">+ ย่อย</button>
+                <button type="button" onclick="deleteAssignment('${a.id}')" class="text-slate-400 hover:text-rose-600 font-bold px-1.5 text-sm" title="ลบหัวข้องานใหญ่">×</button>
               </div>
+              ${hasSub ? `
+                <div class="flex flex-wrap gap-1 bg-indigo-50/50 p-1.5 rounded-lg border border-indigo-100">
+                  ${a.subItems.map(si => `
+                    <span class="inline-flex items-center gap-1 bg-white border border-indigo-200 text-indigo-800 px-2 py-0.5 rounded-md text-[11px] font-semibold">
+                      <span>${escapeAttr(si.title)}</span>
+                      <button type="button" onclick="deleteSubItem('${a.id}', '${si.id}')" class="text-slate-400 hover:text-rose-600 font-bold leading-none" title="ลบหัวข้อย่อย">×</button>
+                    </span>
+                  `).join('')}
+                </div>
+              ` : ''}
               <div class="flex items-center justify-between gap-2 text-[11px]">
                 <div class="flex items-center gap-1">
                   <span class="text-slate-500">เต็ม:</span>
@@ -2156,7 +2310,7 @@ function doPost(e) {
               </div>
               <div class="space-y-1">
                 <div class="flex items-center justify-between text-[11px]">
-                  <span class="font-semibold text-slate-600">ส่งแล้ว ${doneForAssign}/${cls.students.length} คน (${assignPct}%)</span>
+                  <span class="font-semibold text-slate-600">ครบ ${doneForAssign}/${cls.students.length} คน (${assignPct}%)</span>
                   ${isOverdue ? '<span class="text-rose-600 font-bold">เลยกำหนด</span>' : '<span class="text-slate-400">ปกติ</span>'}
                 </div>
                 <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
@@ -2187,12 +2341,23 @@ function doPost(e) {
           <th class="px-3 py-3 w-28">รหัสนักเรียน</th>
           <th class="px-3 py-3 w-24">รหัสผ่าน</th>
           <th class="px-3 py-3 min-w-[190px]">ชื่อ - นามสกุล</th>
-          ${visibleAssignments.map(a => `
-            <th class="px-3 py-3 text-center min-w-[165px]">
-              <div class="font-bold text-slate-800">${escapeAttr(a.title)}</div>
-              <div class="text-[11px] font-normal text-slate-500">เต็ม ${escapeAttr(a.maxScore)} | ส่ง ${escapeAttr(a.dueDate || '-')}</div>
-            </th>
-          `).join('')}
+          ${visibleAssignments.map(a => {
+            if (Array.isArray(a.subItems) && a.subItems.length > 0) {
+              return a.subItems.map(si => `
+                <th class="px-2.5 py-2.5 text-center min-w-[160px] bg-indigo-50/30">
+                  <div class="text-[10px] font-bold text-indigo-700 truncate max-w-[160px] mx-auto">${escapeAttr(a.title)}</div>
+                  <div class="font-bold text-slate-900 text-xs mt-0.5">${escapeAttr(si.title)}</div>
+                  <div class="text-[10px] font-normal text-slate-500">เต็ม ${escapeAttr(si.maxScore || a.maxScore)}</div>
+                </th>
+              `).join('');
+            }
+            return `
+              <th class="px-3 py-3 text-center min-w-[165px]">
+                <div class="font-bold text-slate-800">${escapeAttr(a.title)}</div>
+                <div class="text-[11px] font-normal text-slate-500">เต็ม ${escapeAttr(a.maxScore)} | ส่ง ${escapeAttr(a.dueDate || '-')}</div>
+              </th>
+            `;
+          }).join('')}
           <th class="px-3 py-3 text-center w-24">คะแนนรวม</th>
           <th class="px-2 py-3 text-center w-14">จัดการ</th>
         </tr>
@@ -2230,12 +2395,32 @@ function doPost(e) {
       tbody.innerHTML = filtered.map(s => {
         let totalScore = 0;
         sub.assignments.forEach(a => {
-          const item = sub.submissions[`${s.id}_${a.id}`];
-          if (item && item.score !== '' && !isNaN(Number(item.score))) {
-            totalScore += Number(item.score);
-          }
+          totalScore += getStudentAssignmentScore(sub, s.id, a);
         });
         const cells = visibleAssignments.map(a => {
+          if (Array.isArray(a.subItems) && a.subItems.length > 0) {
+            return a.subItems.map(si => {
+              const compKey = `${a.id}__${si.id}`;
+              const key = `${s.id}_${compKey}`;
+              const item = sub.submissions[key] || { status: 'missing', score: '' };
+              const cfg = STATUS_CONFIG[item.status] || STATUS_CONFIG.missing;
+              const maxSc = si.maxScore || a.maxScore;
+              return `
+                <td class="px-2.5 py-2.5 text-center bg-indigo-50/15">
+                  <div class="flex items-center justify-center gap-1">
+                    <button type="button" onclick="cycleSubmissionStatus('${s.id}', '${compKey}')"
+                      class="badge-transition px-2 py-1 rounded-lg text-xs font-semibold border ${cfg.cls} whitespace-nowrap">
+                      ${cfg.label}
+                    </button>
+                    <input type="number" min="0" max="${escapeAttr(maxSc)}" value="${escapeAttr(item.score)}"
+                      onchange="updateScore('${s.id}', '${compKey}', this.value)"
+                      placeholder="คะแนน"
+                      class="w-12 bg-slate-50 border border-slate-200 rounded-lg px-1 py-1 text-xs text-center font-semibold focus:border-indigo-600 focus:bg-white focus:outline-none">
+                  </div>
+                </td>
+              `;
+            }).join('');
+          }
           const key = `${s.id}_${a.id}`;
           const item = sub.submissions[key] || { status: 'missing', score: '' };
           const cfg = STATUS_CONFIG[item.status] || STATUS_CONFIG.missing;
@@ -2438,10 +2623,18 @@ function doPost(e) {
     function addAssignment() {
       const sub = getCurrentSubject();
       const title = document.getElementById('newAssignTitle').value.trim();
+      const subTitles = parseSubItemTitles(document.getElementById('newAssignSubItems')?.value || '');
       const maxScore = Number(document.getElementById('newAssignMaxScore').value) || 10;
       const dueDate = document.getElementById('newAssignDueDate').value || getTodayStr();
       const applyAllClasses = document.getElementById('newAssignAllClasses').checked;
       if (!title) return;
+
+      const buildSubItems = (prefixIdx) => subTitles.map((stTitle, sIdx) => ({
+        id: 'si_' + Date.now() + '_' + prefixIdx + '_' + sIdx,
+        title: stTitle,
+        maxScore,
+        dueDate
+      }));
 
       if (applyAllClasses) {
         appData.classes.forEach((c, idx) => {
@@ -2451,7 +2644,8 @@ function doPost(e) {
               id: 'a_' + Date.now() + '_' + idx,
               title,
               maxScore,
-              dueDate
+              dueDate,
+              subItems: buildSubItems(idx)
             });
           }
         });
@@ -2460,11 +2654,13 @@ function doPost(e) {
           id: 'a_' + Date.now(),
           title,
           maxScore,
-          dueDate
+          dueDate,
+          subItems: buildSubItems(0)
         });
       }
 
       document.getElementById('newAssignTitle').value = '';
+      if (document.getElementById('newAssignSubItems')) document.getElementById('newAssignSubItems').value = '';
       document.getElementById('newAssignAllClasses').checked = false;
       closeModal('modalAddAssignment');
       saveData();
@@ -2634,23 +2830,59 @@ function doPost(e) {
         let subMissing = 0;
         let subDone = 0;
         sub.assignments.forEach(a => {
-          const mScore = Number(a.maxScore) || 0;
-          subMax += mScore;
-          maxPossibleScore += mScore;
-          const item = sub.submissions[`${student.id}_${a.id}`] || { status: 'missing', score: '' };
-          if (item.score !== '' && !isNaN(Number(item.score))) {
-            const sc = Number(item.score);
-            earnedScore += sc;
-            subEarned += sc;
-          }
-
-          if (item.status === 'missing') {
-            subMissing++;
-            const isOverdue = a.dueDate && a.dueDate < today;
-            missingList.push({ ...a, subjectName: sub.name, isOverdue });
+          const hasSub = Array.isArray(a.subItems) && a.subItems.length > 0;
+          if (hasSub) {
+            a.subItems.forEach(si => {
+              const mScore = Number(si.maxScore || a.maxScore) || 0;
+              subMax += mScore;
+              maxPossibleScore += mScore;
+              const item = sub.submissions[`${student.id}_${a.id}__${si.id}`] || { status: 'missing', score: '' };
+              if (item.score !== '' && !isNaN(Number(item.score))) {
+                const sc = Number(item.score);
+                earnedScore += sc;
+                subEarned += sc;
+              }
+              if (item.status === 'missing') {
+                subMissing++;
+                const due = si.dueDate || a.dueDate;
+                missingList.push({
+                  id: `${a.id}__${si.id}`,
+                  title: `${a.title} — ${si.title}`,
+                  maxScore: mScore,
+                  dueDate: due,
+                  subjectName: sub.name,
+                  isOverdue: Boolean(due && due < today)
+                });
+              } else {
+                subDone++;
+                completedList.push({
+                  id: `${a.id}__${si.id}`,
+                  title: `${a.title} — ${si.title}`,
+                  maxScore: mScore,
+                  subjectName: sub.name,
+                  sub: item
+                });
+              }
+            });
           } else {
-            subDone++;
-            completedList.push({ ...a, subjectName: sub.name, sub: item });
+            const mScore = Number(a.maxScore) || 0;
+            subMax += mScore;
+            maxPossibleScore += mScore;
+            const item = sub.submissions[`${student.id}_${a.id}`] || { status: 'missing', score: '' };
+            if (item.score !== '' && !isNaN(Number(item.score))) {
+              const sc = Number(item.score);
+              earnedScore += sc;
+              subEarned += sc;
+            }
+
+            if (item.status === 'missing') {
+              subMissing++;
+              const isOverdue = a.dueDate && a.dueDate < today;
+              missingList.push({ ...a, subjectName: sub.name, isOverdue });
+            } else {
+              subDone++;
+              completedList.push({ ...a, subjectName: sub.name, sub: item });
+            }
           }
         });
         subjectSummaries.push({
@@ -2804,18 +3036,42 @@ function doPost(e) {
       if (msg) {
         txtEl.textContent = msg;
         box.classList.remove('hidden');
+        openPopupAnnouncementModal(false);
       } else {
         box.classList.add('hidden');
       }
     }
 
+    let shownPopupAnnouncementHash = '';
+
+    function openPopupAnnouncementModal(forceShow = false) {
+      const msg = (appData.announcement || '').trim();
+      if (!msg) return;
+      if (!forceShow && !appData.announcementPopupEnabled) return;
+      if (isTeacherAuthenticated) return;
+      if (!forceShow && shownPopupAnnouncementHash === msg) return;
+      shownPopupAnnouncementHash = msg;
+      const bodyEl = document.getElementById('popupAnnouncementBody');
+      if (bodyEl) bodyEl.textContent = msg;
+      openModal('modalPopupAnnouncement');
+    }
+
     function openAnnouncementModal() {
       document.getElementById('announcementTextInput').value = appData.announcement || '';
+      const toggle = document.getElementById('announcementPopupToggle');
+      if (toggle) toggle.checked = appData.announcementPopupEnabled !== false;
       openModal('modalAnnouncement');
     }
 
     function saveAnnouncementText() {
-      appData.announcement = document.getElementById('announcementTextInput').value.trim();
+      const prevMsg = (appData.announcement || '').trim();
+      const newMsg = document.getElementById('announcementTextInput').value.trim();
+      const toggle = document.getElementById('announcementPopupToggle');
+      appData.announcement = newMsg;
+      appData.announcementPopupEnabled = toggle ? Boolean(toggle.checked) : true;
+      if (newMsg !== prevMsg) {
+        shownPopupAnnouncementHash = '';
+      }
       closeModal('modalAnnouncement');
       saveData();
       showToast('บันทึกประกาศหน้าเว็บไซต์เรียบร้อยแล้ว');
@@ -2823,6 +3079,7 @@ function doPost(e) {
 
     function clearAnnouncementText() {
       appData.announcement = '';
+      shownPopupAnnouncementHash = '';
       document.getElementById('announcementTextInput').value = '';
       closeModal('modalAnnouncement');
       saveData();
@@ -3085,7 +3342,7 @@ function doPost(e) {
         ['modalAddSubject', 'modalParentChangePassword', 'modalQrCards', 'modalAllClassesOverview',
          'modalDuplicateAssignments', 'modalSheetsConfig', 'modalBulkCheck', 'modalScanWork',
          'modalTeacherLogin', 'modalChangePin', 'modalAddClass', 'modalAddStudent',
-         'modalAddAssignment', 'modalAnnouncement', 'modalMasterGradebook', 'modalAnalyticsChart',
+         'modalAddAssignment', 'modalAnnouncement', 'modalPopupAnnouncement', 'modalMasterGradebook', 'modalAnalyticsChart',
          'modalActivityLog'].forEach(id => {
           const el = document.getElementById(id);
           if (el && !el.classList.contains('hidden')) closeModal(id);
